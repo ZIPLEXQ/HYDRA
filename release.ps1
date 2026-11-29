@@ -42,7 +42,7 @@ $info = [ordered]@{ version = $Version; date = (Get-Date -Format 'yyyy-MM-dd'); 
 git add -A
 git commit -m "Версия $Version" -m ($Notes -join "`n")
 git tag "v$Version"
-git push
+git push -u origin HEAD
 git push origin "v$Version"
 Write-Host "Готово: версия $Version отправлена." -ForegroundColor Green
 Write-Host "Сайт обновится через 1-2 минуты, программа для ПК соберётся на GitHub примерно за 5-10 минут." -ForegroundColor Green

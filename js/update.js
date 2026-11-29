@@ -7,8 +7,8 @@
 
 const APP_VERSION = '1.0.0';
 const UPDATE = {
-  pages: 'https://ziplexq.github.io/players-grimoire/',
-  repo: 'https://github.com/ZIPLEXQ/players-grimoire',
+  pages: 'https://ziplexq.github.io/HYDRA/',
+  repo: 'https://github.com/ZIPLEXQ/HYDRA',
 };
 
 const verNum = v => String(v || '0').split('.').map(x => parseInt(x) || 0);
