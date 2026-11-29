@@ -1,0 +1,12 @@
+/* Мост между программой и страницей: только обновления и номер версии. */
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('pgDesktop', {
+  version: () => ipcRenderer.invoke('app:version'),
+  install: () => ipcRenderer.invoke('upd:install'),
+  check: () => ipcRenderer.invoke('upd:check'),
+  on: (ch, fn) => {
+    if (!['upd:available', 'upd:progress', 'upd:ready'].includes(ch)) return;
+    ipcRenderer.on(ch, (_e, data) => fn(data));
+  },
+});

@@ -1,0 +1,9 @@
+.claude/
+*.zip
+Thumbs.db
+desktop.ini
+node_modules/
+desktop/dist/
+cloud/.wrangler/
+cloud/.dev.vars
+.env*

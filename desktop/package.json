@@ -1,0 +1,95 @@
+{
+  "name": "players-grimoire",
+  "productName": "Player's Grimoire",
+  "version": "1.0.0",
+  "description": "Лист персонажа D&D 5e на русском",
+  "author": "ZIPLEXQ",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.ziplexq.playersgrimoire",
+    "productName": "Player's Grimoire",
+    "artifactName": "PlayersGrimoire-Setup-${version}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../index.html",
+        "to": "web/index.html"
+      },
+      {
+        "from": "../manifest.webmanifest",
+        "to": "web/manifest.webmanifest"
+      },
+      {
+        "from": "../version.json",
+        "to": "web/version.json"
+      },
+      {
+        "from": "../css",
+        "to": "web/css"
+      },
+      {
+        "from": "../js",
+        "to": "web/js"
+      },
+      {
+        "from": "../data",
+        "to": "web/data"
+      },
+      {
+        "from": "../fonts",
+        "to": "web/fonts"
+      },
+      {
+        "from": "../icons",
+        "to": "web/icons"
+      },
+      {
+        "from": "../img",
+        "to": "web/img"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "../icons/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Player's Grimoire"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ZIPLEXQ",
+        "repo": "players-grimoire",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}

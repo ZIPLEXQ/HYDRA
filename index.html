@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Player's Grimoire</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d0b09">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/logo-64.png">
+<link rel="stylesheet" href="css/update.css?v=1.0.0">
+<link rel="stylesheet" href="css/app.css?v=1.0.0">
+<link rel="stylesheet" href="css/library.css?v=1.0.0">
+<link rel="stylesheet" href="css/room.css?v=1.0.0">
+<link rel="stylesheet" href="css/gm.css?v=1.0.0">
+</head>
+<body data-theme="forge">
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28.5 9v14L16 30 3.5 23V9z" class="d20-f"/><path d="M16 2 28.5 9v14L16 30 3.5 23V9zM16 2 9.5 13h13zM9.5 13 3.5 23M22.5 13l6 10M9.5 13 16 25l6.5-12M16 25v5M3.5 9l6 4M28.5 9l-6 4" class="d20-l"/></svg>
+    <span class="brand-t">Player's Grimoire</span>
+  </div>
+  <button id="btn-chars" class="charsel" title="Персонажи"><span class="av" id="cs-av"></span><b id="cs-name"></b><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="seg" id="seg-ed" title="Редакция правил"><button data-v="2014">5e 2014</button><button data-v="2024">5e 2024</button></div>
+  <button id="btn-theme" class="themesel" title="Цвета оформления"><span class="sw" id="th-sw"></span><span class="bt" id="th-name"></span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="spacer"></div>
+  <span class="saved" id="saved">Сохранено</span>
+  <button id="btn-short" class="ghost" title="Короткий отдых: восстановить способности «до короткого отдыха»"><svg class="i" viewBox="0 0 24 24"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5.8 2.5 2 3-.5-3 0-6 1-8.5zM5 21h14"/></svg><span class="bt">Короткий отдых</span></button>
+  <button id="btn-long" class="ghost" title="Долгий отдых: хиты, ячейки, способности, половина костей хитов"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg><span class="bt">Долгий отдых</span></button>
+  <button id="btn-export" class="primary" title="Сохранить персонажа в файл"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg><span class="bt">Экспорт</span></button>
+</header>
+
+<main id="sheet" class="main"></main>
+
+<div id="pop" class="pop" hidden></div>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="js/core.js?v=1.0.0"></script>
+<script src="js/update.js?v=1.0.0"></script>
+<script src="js/icons.js?v=1.0.0"></script>
+<script src="js/fantasy-icons.js?v=1.0.0"></script>
+<script src="js/tags.js?v=1.0.0"></script>
+<script src="js/sheet.js?v=1.0.0"></script>
+<script src="js/combat.js?v=1.0.0"></script>
+<script src="js/effects.js?v=1.0.0"></script>
+<script src="js/conc.js?v=1.0.0"></script>
+<script src="data/spells.js?v=1.0.0"></script>
+<script src="data/classes.js?v=1.0.0"></script>
+<script src="data/items.js?v=1.0.0"></script>
+<script src="data/lib24.js?v=1.0.0"></script>
+<script src="js/library.js?v=1.0.0"></script>
+<script src="js/compat24.js?v=1.0.0"></script>
+<script src="js/edition.js?v=1.0.0"></script>
+<script src="js/search.js?v=1.0.0"></script>
+<script src="js/items.js?v=1.0.0"></script>
+<script src="js/defense.js?v=1.0.0"></script>
+<script src="js/anim.js?v=1.0.0"></script>
+<script src="js/dice.js?v=1.0.0"></script>
+<script src="js/lvlchoice.js?v=1.0.0"></script>
+<script src="js/levelup.js?v=1.0.0"></script>
+<script src="js/app.js?v=1.0.0"></script>
+<script src="js/room.js?v=1.0.0"></script>
+<script src="js/gm.js?v=1.0.0"></script>
+</body>
+</html>

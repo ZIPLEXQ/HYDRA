@@ -1,0 +1,12 @@
+/* Полоса «Доступна новая версия» (js/update.js) */
+.upd-bar{position:fixed;right:18px;bottom:18px;z-index:80;max-width:520px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(10px);border:1px solid color-mix(in srgb,var(--gem) 55%,transparent);border-radius:16px;padding:10px 12px;box-shadow:0 12px 40px #000c;animation:upd-in .35s ease;color:var(--text)}
+.upd-bar[hidden]{display:none}
+.upd-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.upd-main b{color:var(--hi);margin-right:4px}
+.upd-main button.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.upd-more{background:none!important;border:0!important;color:var(--dim);text-decoration:underline;padding:2px 4px}
+.upd-x{background:none!important;border:0!important;color:var(--dim);padding:2px 6px;margin-left:auto}
+.upd-notes{margin:8px 0 2px 18px;padding:0;color:var(--dim);font-size:13px}
+.upd-spin{width:14px;height:14px;border-radius:50%;border:2px solid #ffffff33;border-top-color:#fff;animation:upd-rot .8s linear infinite}
+@keyframes upd-in{from{transform:translateY(20px);opacity:0}}
+@keyframes upd-rot{to{transform:rotate(360deg)}}
