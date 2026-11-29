@@ -163,7 +163,7 @@ const App = {
       for (const t in d.tags || {}) if (!Tags.meta[t]) Tags.meta[t] = d.tags[t];
       FTags.init(); for (const t in d.ftags || {}) if (!FTags.meta[t]) FTags.meta[t] = d.ftags[t];
       Tags.save(); FTags.save(); this.add(c); toast(`Импортирован «${c.name}»`);
-    } catch { toast('Это не файл персонажа Player\'s Grimoire'); }
+    } catch { toast('Это не файл персонажа HYDRA'); }
   },
 
   /* ---------- шапка ---------- */

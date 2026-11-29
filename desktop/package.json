@@ -1,8 +1,8 @@
 {
   "name": "players-grimoire",
-  "productName": "Player's Grimoire",
-  "version": "1.0.0",
-  "description": "Лист персонажа D&D 5e на русском",
+  "productName": "HYDRA",
+  "version": "1.0.1",
+  "description": "HYDRA вЂ” Р»РёСЃС‚ РїРµСЂСЃРѕРЅР°Р¶Р° D&D 5e РЅР° СЂСѓСЃСЃРєРѕРј",
   "author": "ZIPLEXQ",
   "license": "UNLICENSED",
   "main": "main.js",
@@ -20,8 +20,8 @@
   },
   "build": {
     "appId": "io.github.ziplexq.playersgrimoire",
-    "productName": "Player's Grimoire",
-    "artifactName": "PlayersGrimoire-Setup-${version}.${ext}",
+    "productName": "HYDRA",
+    "artifactName": "HYDRA-Setup-${version}.${ext}",
     "directories": {
       "output": "dist"
     },
@@ -78,7 +78,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Player's Grimoire"
+      "shortcutName": "HYDRA"
     },
     "publish": [
       {

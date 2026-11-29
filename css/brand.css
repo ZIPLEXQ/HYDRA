@@ -1,0 +1,2 @@
+/* Логотип HYDRA в шапке: силуэт гидры из icons/hydra-mask.png, цвет берётся из темы */
+.logo.hydra-logo{display:inline-block;flex:none;width:34px;height:34px;background:var(--logo-l,var(--gem));-webkit-mask:url(../icons/hydra-mask.png) center/contain no-repeat;mask:url(../icons/hydra-mask.png) center/contain no-repeat}

@@ -209,7 +209,7 @@ const Room = {
       ${own ? '' : `<button class="ghost" data-rm="create"${this._busy ? ' disabled' : ''}>${ic('plus')}${this._busy ? 'Создаю…' : 'Создать новую комнату'}</button>`}
       <p class="rm-hint">Заходите с текущим персонажем. Другие увидят его карточку и ваши броски, остальное открываете сами.</p>
       ${own ? `<details class="rm-how"><summary>${ic('question')}Как запустить свой сервер</summary>
-        <ol><li>Хост запускает <code>tools\\room.cmd</code> в папке Player's Grimoire. Откроются два окна: комната (покажет код игроков и код ведущего) и туннель.</li>
+        <ol><li>Хост запускает <code>tools\\room.cmd</code> в папке HYDRA. Откроются два окна: комната (покажет код игроков и код ведущего) и туннель.</li>
         <li>В окне туннеля появится адрес <code>https://….trycloudflare.com</code>. Его и код раздайте игрокам.</li>
         <li>Ведущий входит со своим кодом. Вместо cloudflared можно <code>ngrok http 7777</code>.</li></ol>
       </details>` : `<p class="rm-hint">Облако работает всегда, адрес постоянный. Ведущий создаёт комнату и раздаёт код игрокам, комната хранится, пока ей пользуются.</p>`}</div>`;
