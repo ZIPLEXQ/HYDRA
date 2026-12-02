@@ -49,16 +49,23 @@ async function initUpdates() {
   if (window.pgDesktop) {
     const D = window.pgDesktop;
     UPD.mode = 'desktop';
+    UPD.mac = D.platform === 'darwin';
     D.on('upd:available', d => { if (!UPD.listen) toast(`Скачиваю новую версию ${d.version}…`); });
     D.on('upd:progress', d => { UPD.percent = d.percent; UPD.listen?.({ state: 'downloading', version: UPD.want, percent: d.percent }); });
     D.on('upd:error', d => { if (UPD.listen && !UPD.ready) UPD.listen({ state: 'error', message: d.message }); });
     const onReady = UPD.reshow = async d => {
       UPD.ready = d;
       // нажали «Проверить обновления» в настройках — ставим сразу и перезапускаем
-      if (UPD.listen) { desktopInstall(UPD.listen, d.version); return; }
+      if (UPD.listen && !UPD.mac) { desktopInstall(UPD.listen, d.version); return; }
       const info = await fetchVersionInfo(UPDATE.pages);
+      const notes = info && info.version === d.version ? info.notes : null;
+      // Mac: программа без подписи Apple не может обновить себя сама, новую версию скачивают со страницы
+      if (D.platform === 'darwin') {
+        showUpdateBar({ version: d.version, notes, buttons: [{ label: 'Скачать новую версию', fn: () => D.install() }] });
+        return;
+      }
       showUpdateBar({
-        version: d.version, notes: info && info.version === d.version ? info.notes : null,
+        version: d.version, notes,
         buttons: [{
           label: 'Обновить и перезапустить', fn: () => {
             updSaveNow();
@@ -130,6 +137,17 @@ function desktopInstall(set, version) {
 async function runUpdate(set) {
   if (UPD.mode === 'desktop') {
     const D = window.pgDesktop;
+    // Mac: без подписи Apple программа не ставит обновление сама, даём ссылку на скачивание
+    if (UPD.mac) {
+      set({ state: 'checking' });
+      let r = null;
+      try { r = await D.check(); } catch { }
+      const info = await fetchVersionInfo(UPDATE.pages);
+      const latest = (r && r.ok && r.latest) || (info && info.version);
+      if (!latest) return set({ state: 'offline' });
+      if (verNewer(latest, APP_VERSION)) return set({ state: 'manual', version: latest, notes: info && info.version === latest ? info.notes : null });
+      return set({ state: 'latest', version: APP_VERSION });
+    }
     if (UPD.ready) return desktopInstall(set, UPD.ready.version);
     set({ state: 'checking' });
     UPD.listen = set;
@@ -180,7 +198,7 @@ async function runUpdate(set) {
 
 /* ---------- окно настроек ---------- */
 function openSettings() {
-  const where = { desktop: 'Программа для Windows', sw: 'Сайт (работает и без интернета)', file: 'Копия, открытая с диска' }[UPD.mode];
+  const where = { desktop: UPD.mac ? 'Программа для macOS' : 'Программа для Windows', sw: 'Сайт (работает и без интернета)', file: 'Копия, открытая с диска' }[UPD.mode];
   let st = { state: 'idle' };
   const busy = () => ['checking', 'downloading', 'installing'].includes(st.state);
   const status = () => {
@@ -196,9 +214,9 @@ function openSettings() {
       case 'latest': return `<p class="st-line ok">${ic('check')} У вас последняя версия${v}</p>`;
       case 'offline': return `<p class="st-line bad">Нет связи с сервером обновлений. Проверьте интернет и попробуйте ещё раз.</p>`;
       case 'error': return `<p class="st-line bad">Не получилось обновиться${st.message ? `: ${esc(st.message)}` : ''}. Попробуйте ещё раз чуть позже.</p>`;
-      case 'manual': return `<p class="st-line">Вышла версия${v}.${UPD.mode === 'desktop' ? ' Обновить автоматически не вышло — скачайте установщик, персонажи сохранятся.' : ''}</p>` +
+      case 'manual': return `<p class="st-line">Вышла версия${v}.${UPD.mac ? ' Скачайте новый .dmg и перетащите HYDRA в «Программы» с заменой, персонажи сохранятся.' : UPD.mode === 'desktop' ? ' Обновить автоматически не вышло — скачайте установщик, персонажи сохранятся.' : ''}</p>` +
         (st.notes?.length ? `<ul class="st-notes">${st.notes.slice(0, 6).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '') +
-        `<div class="st-row">${UPD.mode === 'file' ? `<button data-site="1">Открыть сайт</button>` : ''}<button class="primary" data-dl="1">Скачать программу</button></div>`;
+        `<div class="st-row">${UPD.mode === 'file' ? `<button data-site="1">Открыть сайт</button>` : ''}<button class="primary" data-dl="1">${UPD.mac ? 'Скачать для Mac' : 'Скачать программу'}</button></div>`;
       default: return '';
     }
   };
@@ -207,7 +225,7 @@ function openSettings() {
     <section class="st-sec">
       <h4>Обновления</h4>
       <div class="st-ver"><span>Версия</span><b>${esc(APP_VERSION)}</b><span class="st-where">${where}</span></div>
-      <p class="mnote st-hint">${UPD.mode === 'file' ? 'Новые версии выходят на сайте и в программе для Windows.' : 'Новая версия скачивается сама, а по кнопке ставится сразу: персонаж сохранится, приложение перезапустится.'}</p>
+      <p class="mnote st-hint">${UPD.mode === 'file' ? 'Новые версии выходят на сайте и в программах для Windows и macOS.' : UPD.mac ? 'Когда выходит новая версия, программа сообщит об этом и даст ссылку на скачивание.' : 'Новая версия скачивается сама, а по кнопке ставится сразу: персонаж сохранится, приложение перезапустится.'}</p>
       <div class="st-status">${status()}</div>
       <button class="primary st-check" data-check="1"${busy() ? ' disabled' : ''}>${ic('refresh')} Проверить обновления</button>
     </section>
