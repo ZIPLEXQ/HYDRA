@@ -4,7 +4,8 @@ const { app, BrowserWindow, shell, ipcMain, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-// персонажи хранятся в папке %APPDATA%\Player's Grimoire (прежнее название программы).
+// персонажи хранятся в папке %APPDATA%\Player's Grimoire (прежнее название программы),
+// на Mac — в ~/Library/Application Support/Player's Grimoire.
 // Папку не переименовываем, чтобы после обновления с 1.0.0 персонажи остались на месте.
 app.setName('HYDRA');
 app.setPath('userData', path.join(app.getPath('appData'), "Player's Grimoire"));
@@ -13,6 +14,18 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 const webRoot = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..');
 let win = null;
 let updater = null;
+const isMac = process.platform === 'darwin';
+const RELEASES = 'https://github.com/ZIPLEXQ/HYDRA/releases/latest';
+
+// На Windows меню нет. На Mac без меню не работают Cmd+C/V/Z/Q, поэтому оставляем самое нужное.
+function setMenu() {
+  if (!isMac) { Menu.setApplicationMenu(null); return; }
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { role: 'editMenu' },
+    { role: 'windowMenu' },
+  ]));
+}
 
 function createWindow() {
   const statePath = path.join(app.getPath('userData'), 'window.json');
@@ -24,7 +37,7 @@ function createWindow() {
     icon: path.join(webRoot, 'icons', 'icon-512.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: true },
   });
-  Menu.setApplicationMenu(null);
+  setMenu();
   if (st.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(webRoot, 'index.html'));
@@ -36,7 +49,7 @@ function createWindow() {
   win.webContents.on('before-input-event', (e, inp) => {
     if (inp.type !== 'keyDown') return;
     if (inp.key === 'F12') win.webContents.toggleDevTools();
-    if (inp.key === 'F5' || (inp.control && inp.key.toLowerCase() === 'r')) win.webContents.reload();
+    if (inp.key === 'F5' || ((inp.control || inp.meta) && inp.key.toLowerCase() === 'r')) win.webContents.reload();
   });
   const saveState = () => {
     try {
@@ -51,9 +64,22 @@ function createWindow() {
 function initUpdater() {
   if (!app.isPackaged) return;
   try { ({ autoUpdater: updater } = require('electron-updater')); } catch { return; }
+  const send = (ch, data) => win && win.webContents.send(ch, data);
+  if (isMac) {
+    // без подписи Apple Mac не даёт программе обновить себя саму:
+    // только сообщаем о новой версии, а кнопка открывает страницу загрузки
+    updater.autoDownload = false;
+    updater.autoInstallOnAppQuit = false;
+    updater.on('update-available', info => send('upd:ready', { version: info.version, notes: info.releaseNotes }));
+    updater.on('update-not-available', info => send('upd:none', { version: info && info.version }));
+    updater.on('error', e => console.warn('updater', e && e.message));
+    const check = () => updater.checkForUpdates().catch(() => { });
+    setTimeout(check, 4000);
+    setInterval(check, 30 * 60 * 1000);
+    return;
+  }
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = true;
-  const send = (ch, data) => win && win.webContents.send(ch, data);
   updater.on('update-available', info => send('upd:available', { version: info.version }));
   updater.on('download-progress', p => send('upd:progress', { percent: Math.round(p.percent) }));
   updater.on('update-downloaded', info => send('upd:ready', { version: info.version, notes: info.releaseNotes }));
@@ -65,7 +91,10 @@ function initUpdater() {
 }
 
 ipcMain.handle('app:version', () => app.getVersion());
-ipcMain.handle('upd:install', () => { if (updater) updater.quitAndInstall(true, true); });
+ipcMain.handle('upd:install', () => {
+  if (isMac) { shell.openExternal(RELEASES); return; }
+  if (updater) updater.quitAndInstall(true, true);
+});
 // проверка по кнопке: возвращает установленную и последнюю версии
 ipcMain.handle('upd:check', async () => {
   const current = app.getVersion();

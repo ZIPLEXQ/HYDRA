@@ -1,5 +1,7 @@
-# Сборка программы для Windows при выпуске версии (тег вида v1.2.3).
-# Установщик и файлы для автообновления выкладываются в раздел Releases.
+# Сборка программы для Windows и macOS при выпуске версии (тег вида v1.2.3).
+# Установщики и файлы для автообновления выкладываются в раздел Releases.
+# Ручной запуск (Run workflow) только собирает программы для проверки и ничего не выкладывает:
+# готовые файлы лежат внизу страницы запуска, в разделе Artifacts.
 name: Desktop build
 
 on:
@@ -9,6 +11,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && 'always' || 'never' }}
 
 jobs:
   windows:
@@ -24,6 +29,38 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
-      - run: npx electron-builder --win --publish always
+      - run: npx electron-builder --win --publish ${{ env.PUBLISH }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - if: env.PUBLISH == 'never'
+        uses: actions/upload-artifact@v4
+        with:
+          name: HYDRA-windows
+          path: desktop/dist/*.exe
+          retention-days: 7
+
+  # Mac собирается после Windows, чтобы выпуск в Releases уже был создан и файлы легли в него же.
+  mac:
+    needs: windows
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npx electron-builder --mac --publish ${{ env.PUBLISH }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - if: env.PUBLISH == 'never'
+        uses: actions/upload-artifact@v4
+        with:
+          name: HYDRA-mac
+          path: desktop/dist/*.dmg
+          retention-days: 7

@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('pgDesktop', {
+  platform: process.platform,
   version: () => ipcRenderer.invoke('app:version'),
   install: () => ipcRenderer.invoke('upd:install'),
   check: () => ipcRenderer.invoke('upd:check'),

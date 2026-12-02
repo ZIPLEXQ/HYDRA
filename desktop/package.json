@@ -2,14 +2,15 @@
   "name": "players-grimoire",
   "productName": "HYDRA",
   "version": "1.0.3",
-  "description": "HYDRA вЂ” Р»РёСЃС‚ РїРµСЂСЃРѕРЅР°Р¶Р° D&D 5e РЅР° СЂСѓСЃСЃРєРѕРј",
+  "description": "HYDRA — лист персонажа D&D 5e на русском",
   "author": "ZIPLEXQ",
   "license": "UNLICENSED",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win --publish never",
-    "release": "electron-builder --win --publish always"
+    "release": "electron-builder --win --publish always",
+    "dist:mac": "electron-builder --mac --publish never"
   },
   "dependencies": {
     "electron-updater": "^6.3.9"
@@ -80,6 +81,31 @@
       "createStartMenuShortcut": true,
       "shortcutName": "HYDRA"
     },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "../icons/icon-512.png",
+      "category": "public.app-category.role-playing-games",
+      "artifactName": "HYDRA-${version}-mac.${ext}",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "HYDRA ${version}"
+    },
     "publish": [
       {
         "provider": "github",
@@ -87,7 +113,8 @@
         "repo": "HYDRA",
         "releaseType": "release"
       }
-    ]
+    ],
+    "afterPack": "mac-sign.js"
   },
   "allowScripts": {
     "electron@33.4.11": true
