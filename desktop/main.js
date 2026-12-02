@@ -57,7 +57,8 @@ function initUpdater() {
   updater.on('update-available', info => send('upd:available', { version: info.version }));
   updater.on('download-progress', p => send('upd:progress', { percent: Math.round(p.percent) }));
   updater.on('update-downloaded', info => send('upd:ready', { version: info.version, notes: info.releaseNotes }));
-  updater.on('error', e => console.warn('updater', e && e.message));
+  updater.on('update-not-available', info => send('upd:none', { version: info && info.version }));
+  updater.on('error', e => { console.warn('updater', e && e.message); send('upd:error', { message: String(e && e.message || e) }); });
   const check = () => updater.checkForUpdates().catch(() => { });
   setTimeout(check, 4000);
   setInterval(check, 30 * 60 * 1000);

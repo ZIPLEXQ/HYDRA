@@ -176,6 +176,7 @@ const App = {
       case 'btn-short': return this.rest('short');
       case 'btn-long': return this.rest('long');
       case 'btn-export': return this.exportJson();
+      case 'btn-settings': return openSettings();
     }
   },
 };

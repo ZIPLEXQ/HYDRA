@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('pgDesktop', {
   install: () => ipcRenderer.invoke('upd:install'),
   check: () => ipcRenderer.invoke('upd:check'),
   on: (ch, fn) => {
-    if (!['upd:available', 'upd:progress', 'upd:ready'].includes(ch)) return;
+    if (!['upd:available', 'upd:progress', 'upd:ready', 'upd:none', 'upd:error'].includes(ch)) return;
     ipcRenderer.on(ch, (_e, data) => fn(data));
   },
 });

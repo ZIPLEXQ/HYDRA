@@ -49,9 +49,13 @@ async function initUpdates() {
   if (window.pgDesktop) {
     const D = window.pgDesktop;
     UPD.mode = 'desktop';
-    D.on('upd:available', d => toast(`Скачиваю новую версию ${d.version}…`));
+    D.on('upd:available', d => { if (!UPD.listen) toast(`Скачиваю новую версию ${d.version}…`); });
+    D.on('upd:progress', d => { UPD.percent = d.percent; UPD.listen?.({ state: 'downloading', version: UPD.want, percent: d.percent }); });
+    D.on('upd:error', d => { if (UPD.listen && !UPD.ready) UPD.listen({ state: 'error', message: d.message }); });
     const onReady = UPD.reshow = async d => {
       UPD.ready = d;
+      // нажали «Проверить обновления» в настройках — ставим сразу и перезапускаем
+      if (UPD.listen) { desktopInstall(UPD.listen, d.version); return; }
       const info = await fetchVersionInfo(UPDATE.pages);
       showUpdateBar({
         version: d.version, notes: info && info.version === d.version ? info.notes : null,
@@ -114,37 +118,115 @@ async function initUpdates() {
   check(); setInterval(check, 60 * 60 * 1000);
 }
 
-/* Проверка по кнопке (на будущее, для настроек). Возвращает { state, version, notes }:
-   available, downloading, latest, manual, offline, error. */
-async function checkUpdatesNow() {
+/* Обновление по кнопке «Проверить обновления» в настройках.
+   set(s) получает состояние: checking, downloading (percent), installing, latest, manual, offline, error.
+   Программа и сайт сами скачивают новую версию, ставят её и перезапускаются. */
+function desktopInstall(set, version) {
+  set({ state: 'installing', version });
+  updSaveNow();
+  setTimeout(() => window.pgDesktop.install(), 700);
+}
+
+async function runUpdate(set) {
   if (UPD.mode === 'desktop') {
     const D = window.pgDesktop;
-    if (UPD.ready) { UPD.reshow(UPD.ready); return { state: 'available', version: UPD.ready.version }; }
+    if (UPD.ready) return desktopInstall(set, UPD.ready.version);
+    set({ state: 'checking' });
+    UPD.listen = set;
     let r = null;
     try { r = await D.check(); } catch { }
+    if (UPD.ready) return; // успело скачаться во время проверки — уже ставится
     if (r && r.ok) {
       const cur = r.current || APP_VERSION;
-      if (r.latest && verNewer(r.latest, cur)) return { state: 'downloading', version: r.latest };
-      return { state: 'latest', version: cur };
+      if (!r.latest || !verNewer(r.latest, cur)) { UPD.listen = null; return set({ state: 'latest', version: cur }); }
+      UPD.want = r.latest;
+      return set({ state: 'downloading', version: r.latest, percent: UPD.percent || 0 });
     }
+    UPD.listen = null;
     const info = await fetchVersionInfo(UPDATE.pages);
-    if (!info) return { state: 'offline' };
-    if (verNewer(info.version, APP_VERSION)) return { state: 'manual', version: info.version, notes: info.notes };
-    return { state: 'latest', version: APP_VERSION };
+    if (!info) return set({ state: 'offline' });
+    if (verNewer(info.version, APP_VERSION)) return set({ state: 'manual', version: info.version, notes: info.notes, message: r && r.error });
+    return set({ state: 'latest', version: APP_VERSION });
   }
   if (UPD.mode === 'sw') {
     const reg = UPD.reg;
-    if (!reg) return { state: 'error' };
-    if (!reg.waiting) { try { await reg.update(); } catch { return { state: navigator.onLine ? 'error' : 'offline' }; } }
+    if (!reg) return set({ state: 'error' });
+    set({ state: 'checking' });
+    if (!reg.waiting) { try { await reg.update(); } catch { return set({ state: navigator.onLine ? 'error' : 'offline' }); } }
     const info = await fetchVersionInfo('./');
-    if (reg.waiting) { UPD.offer?.(); return { state: 'available', version: info?.version, notes: info?.notes }; }
-    if (info && verNewer(info.version, APP_VERSION)) return { state: 'downloading', version: info.version, notes: info.notes };
-    return { state: 'latest', version: APP_VERSION };
+    if (!reg.waiting && reg.installing) {
+      set({ state: 'downloading', version: info?.version });
+      const w = reg.installing;
+      await new Promise(res => {
+        const t = setTimeout(res, 90000);
+        w.addEventListener('statechange', () => { if (w.state === 'installed' || w.state === 'redundant') { clearTimeout(t); res(); } });
+      });
+    }
+    if (reg.waiting && navigator.serviceWorker.controller) {
+      set({ state: 'installing', version: info?.version });
+      updSaveNow();
+      setTimeout(() => reg.waiting?.postMessage('skip'), 500); // после смены версии страница перезагрузится сама
+      return;
+    }
+    if (!info) return set({ state: navigator.onLine ? 'error' : 'offline' });
+    return set({ state: 'latest', version: APP_VERSION });
   }
+  set({ state: 'checking' });
   const info = await fetchVersionInfo(UPDATE.pages);
-  if (!info) return { state: 'offline' };
-  if (verNewer(info.version, APP_VERSION)) { UPD.show?.(info); return { state: 'available', version: info.version, notes: info.notes }; }
-  return { state: 'latest', version: APP_VERSION };
+  if (!info) return set({ state: 'offline' });
+  if (verNewer(info.version, APP_VERSION)) return set({ state: 'manual', version: info.version, notes: info.notes });
+  return set({ state: 'latest', version: APP_VERSION });
+}
+
+/* ---------- окно настроек ---------- */
+function openSettings() {
+  const where = { desktop: 'Программа для Windows', sw: 'Сайт (работает и без интернета)', file: 'Копия, открытая с диска' }[UPD.mode];
+  let st = { state: 'idle' };
+  const busy = () => ['checking', 'downloading', 'installing'].includes(st.state);
+  const status = () => {
+    const v = st.version ? ` ${esc(st.version)}` : '';
+    switch (st.state) {
+      case 'checking': return `<p class="st-line"><span class="st-spin"></span>Проверяю обновления…</p>`;
+      case 'downloading': {
+        const p = st.percent;
+        return `<p class="st-line"><span class="st-spin"></span>Скачиваю версию${v}${p != null ? ` · ${p}%` : '…'}</p>` +
+          (p != null ? `<div class="st-bar"><i style="width:${Math.max(2, Math.min(100, p))}%"></i></div>` : '');
+      }
+      case 'installing': return `<p class="st-line"><span class="st-spin"></span>Устанавливаю версию${v} и перезапускаю…</p>`;
+      case 'latest': return `<p class="st-line ok">${ic('check')} У вас последняя версия${v}</p>`;
+      case 'offline': return `<p class="st-line bad">Нет связи с сервером обновлений. Проверьте интернет и попробуйте ещё раз.</p>`;
+      case 'error': return `<p class="st-line bad">Не получилось обновиться${st.message ? `: ${esc(st.message)}` : ''}. Попробуйте ещё раз чуть позже.</p>`;
+      case 'manual': return `<p class="st-line">Вышла версия${v}.${UPD.mode === 'desktop' ? ' Обновить автоматически не вышло — скачайте установщик, персонажи сохранятся.' : ''}</p>` +
+        (st.notes?.length ? `<ul class="st-notes">${st.notes.slice(0, 6).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '') +
+        `<div class="st-row">${UPD.mode === 'file' ? `<button data-site="1">Открыть сайт</button>` : ''}<button class="primary" data-dl="1">Скачать программу</button></div>`;
+      default: return '';
+    }
+  };
+  const draw = () => `<div class="mbox setbox">
+    <div class="mh"><b>Настройки</b><button class="icon" data-x="1" title="Закрыть">${ic('x')}</button></div>
+    <section class="st-sec">
+      <h4>Обновления</h4>
+      <div class="st-ver"><span>Версия</span><b>${esc(APP_VERSION)}</b><span class="st-where">${where}</span></div>
+      <p class="mnote st-hint">${UPD.mode === 'file' ? 'Новые версии выходят на сайте и в программе для Windows.' : 'Новая версия скачивается сама, а по кнопке ставится сразу: персонаж сохранится, приложение перезапустится.'}</p>
+      <div class="st-status">${status()}</div>
+      <button class="primary st-check" data-check="1"${busy() ? ' disabled' : ''}>${ic('refresh')} Проверить обновления</button>
+    </section>
+  </div>`;
+  const m = modal(draw, (e, { close }) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.x) { UPD.listen = null; close(); }
+    else if (b.dataset.site) window.open(UPDATE.pages, '_blank');
+    else if (b.dataset.dl) window.open(UPDATE.repo + '/releases/latest', '_blank');
+    else if (b.dataset.check && !busy()) runUpdate(set);
+  });
+  const set = s => {
+    st = s;
+    if (!document.querySelector('#modal .setbox')) { // окно закрыли — дальше только полоска внизу
+      if (UPD.listen === set) UPD.listen = null;
+      return;
+    }
+    m.redraw();
+  };
 }
 
 if (document.readyState === 'complete') initUpdates(); else addEventListener('load', () => initUpdates());
