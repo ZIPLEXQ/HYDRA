@@ -11,7 +11,7 @@ const THEMES = [
 
 const App = {
   chars: [], cur: null, R: null,
-  tab: (t => ['combat', 'attacks', 'spells', 'inv', 'feats', 'journal', 'bio'].includes(t) ? t : 'combat')(Store.load('pg.tab', 'combat')),
+  tab: (t => ['combat', 'attacks', 'spells', 'inv', 'feats', 'journal', 'notes', 'bio'].includes(t) ? t : 'combat')(Store.load('pg.tab', 'combat')),
   theme: (t => THEMES.some(x => x.id === t) ? t : 'forge')(Store.load('pg.theme', 'forge')),
   focusNew: '',
   _undo: null,

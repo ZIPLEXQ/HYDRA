@@ -94,19 +94,7 @@ const DMG = Object.fromEntries(DMG_TYPES.map(([n, s, col]) => [n, { s, col }]));
 const xdmgHtml = a => (a.extra || []).filter(x => x.dice).map(x => `<span class="xdmg" style="--dc:${DMG[x.type]?.col || '#c9c5bd'}" title="Дополнительно: ${esc(x.dice)} ${esc(x.type || '')}">+${esc(x.dice)}<i>${esc(DMG[x.type]?.s || x.type || '')}</i></span>`).join('');
 const xdmgText = a => (a.extra || []).filter(x => x.dice).map(x => ` +${x.dice} ${DMG[x.type]?.s || x.type || ''}`).join('');
 
-// эффекты на себя: что меняют и сколько длятся (длительность — в раундах, 10 раундов = 1 минута)
-const FX_KINDS = [['ac', 'КД'], ['speed', 'Скорость'], ['hpmax', 'Макс. хиты'], ['atk', 'Атаки'], ['save', 'Спасброски'], ['check', 'Проверки'], ['dmg', 'Урон'], ['note', 'Заметка']];
-const FX_KIND = Object.fromEntries(FX_KINDS);
-const FX_DUR = [['1', '1 раунд'], ['10', '1 минута'], ['100', '10 минут'], ['600', '1 час'], ['4800', '8 часов'], ['rest', 'До отдыха'], ['', 'Пока не уберу']];
-// насколько эффекты меняют число: «+5», «−2», «×2»
-function fxDelta(c, k, base) {
-  let add = 0, mul = 1;
-  for (const e of c.effects || []) for (const m of e.mods || []) if (m.k === k) {
-    const v = String(m.v ?? '').trim().replace(/−/g, '-');
-    if (/^[x×*х]/i.test(v)) mul *= parseFloat(v.slice(1)) || 1; else add += parseFloat(v) || 0;
-  }
-  return Math.floor(base * mul) + add - base;
-}
+// эффекты на себя (виды, длительность, формулы) — в js/effects.js
 
 /* ---------------- новый персонаж ---------------- */
 function newChar(name = 'Новый персонаж') {
@@ -157,7 +145,8 @@ function calc(c) {
   const set = (k, a) => { auto[k] = a; const o = c.ov[k]; val[k] = (o != null && (typeof o === 'string' || !isNaN(o))) ? o : a; return val[k]; };
   const lvl = clamp(Math.floor(num(c.level)) || 1, 1, 20);
   const pb = set('pb', Math.ceil(lvl / 4) + 1);
-  for (const a of ABILS) set('mod_' + a.k, Math.floor(((num(c.ab[a.k]) || 0) - 10) / 2));
+  const abE = typeof fxAbil === 'function' ? fxAbil(c, lvl) : {};   // значения характеристик с эффектами
+  for (const a of ABILS) set('mod_' + a.k, Math.floor(((abE[a.k] ?? (num(c.ab[a.k]) || 0)) - 10) / 2));
   for (const a of ABILS) set('save_' + a.k, val['mod_' + a.k] + (c.saves[a.k] ? pb : 0));
   for (const s of SKILLS) set('sk_' + s.k, val['mod_' + s.a] + pb * (c.skills[s.k] || 0));
   set('init', val.mod_dex);
@@ -174,7 +163,7 @@ function calc(c) {
   const sa = c.spellAb && val['mod_' + c.spellAb] != null ? val['mod_' + c.spellAb] : 0;
   set('sdc', 8 + pb + sa);
   set('satk', pb + sa);
-  set('carry', (num(c.ab.str) || 0) * 15);
+  set('carry', (abE.str ?? (num(c.ab.str) || 0)) * 15);
   c.attacks.forEach(a => {
     const m = a.ab && val['mod_' + a.ab] != null ? val['mod_' + a.ab] : 0;
     const add = m + (num(a.magic) || 0);
@@ -182,11 +171,12 @@ function calc(c) {
     set('dmg_' + a.id, (a.dice || '') + (a.dice && a.addMod !== false && add ? (add > 0 ? '+' : '−') + Math.abs(add) : ''));
   });
   // эффекты на себя поверх формул и ручных значений
-  const fx = {};
-  for (const k of ['ac', 'hpmax']) { fx[k] = fxDelta(c, k, num(val[k]) || 0); val[k] = (num(val[k]) || 0) + fx[k]; }
-  val.speed = num(c.speed) || 0; fx.speed = fxDelta(c, 'speed', val.speed); val.speed += fx.speed;
+  const fx = { ac: 0, hpmax: 0, speed: 0 };
+  for (const k of ['ac', 'hpmax']) val[k] = num(val[k]) || 0;
+  val.speed = num(c.speed) || 0;
   const nextXp = XP_TABLE[lvl] ?? null;
-  const R = { auto, val, fx, lvl, nextXp, prevXp: XP_TABLE[lvl - 1] || 0 };
+  const R = { auto, val, fx, lvl, nextXp, prevXp: XP_TABLE[lvl - 1] || 0, abE };
+  if (typeof fxCalc === 'function') fxCalc(c, R);
   if (typeof edCalc === 'function') edCalc(c, R);          // истощение по правилам редакции
   return R;
 }

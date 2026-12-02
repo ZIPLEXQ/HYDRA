@@ -5,7 +5,7 @@
    Копия, открытая с диска: сверяемся с сайтом и предлагаем открыть его или скачать архив. */
 'use strict';
 
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const UPDATE = {
   pages: 'https://ziplexq.github.io/HYDRA/',
   repo: 'https://github.com/ZIPLEXQ/HYDRA',

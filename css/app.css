@@ -369,7 +369,7 @@ button.st.insp.on b{color:var(--orn2)}
 .tagf{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
 .tg-f{padding:2px 10px;font-size:12px;background:transparent}
 .tg-f.on{background:color-mix(in srgb,var(--acc) 15%,transparent);border-color:var(--acc);color:var(--hi)}
-.inv-head,.it-main{display:grid;grid-template-columns:56px minmax(140px,1fr) minmax(120px,auto) 110px 64px 34px;gap:8px;align-items:center}
+.inv-head,.it-main{display:grid;grid-template-columns:72px minmax(140px,1fr) minmax(120px,auto) 110px 64px 34px;gap:8px;align-items:center}
 .it-flags{display:flex;gap:2px}
 .flag{padding:4px;border:0;background:transparent;color:var(--dim2)}
 .flag:hover{background:transparent;color:var(--text)}
@@ -480,7 +480,7 @@ img.tg-ic{object-fit:contain}
   .atk-head{display:none}
   .atk-main{grid-template-columns:1fr 70px 100px 34px}.atk-main>input.dim{display:none}
   .inv-head{display:none}
-  .it-main{grid-template-columns:56px 1fr 110px 34px}.it-main .it-tags,.it-main input.w{display:none}
+  .it-main{grid-template-columns:72px 1fr 110px 34px}.it-main .it-tags,.it-main input.w{display:none}
   #seg-ed{display:none}
 }
 
@@ -1517,3 +1517,63 @@ input.ov.fxon.fxdn,input.ov.fxon.fxdn::placeholder{color:#ff7a80}
 .st span.lf{font-size:11.5px;text-transform:none;letter-spacing:0;color:var(--text);padding:1px 8px 1px 6px;line-height:1.4}
 .st span.live-fx{padding-left:0;line-height:1.4}
 .roll[data-noslot]{opacity:.4}
+/* перетаскивание строк за ручку: предметы, заметки */
+.grip{display:grid;place-items:center;width:14px;height:24px;flex:none;color:var(--dim2);cursor:grab;touch-action:none;border-radius:4px}
+.grip svg.i{width:14px;height:14px;fill:currentColor;stroke:none}
+.grip:hover{color:var(--hi);background:color-mix(in srgb,var(--hi) 8%,transparent)}
+.it-flags{align-items:center}
+body.dnd-on,body.dnd-on *{cursor:grabbing!important;user-select:none}
+.row.dragging{opacity:.45}
+.row.dnd-b{box-shadow:0 -2px 0 var(--acc)}
+.row.dnd-a{box-shadow:0 2px 0 var(--acc)}
+.nt .jr-main .grip{margin-left:-2px}
+/* 8 вкладок: на средних ширинах — компактнее и без значков, чтобы все влезали без прокрутки */
+@media (max-width:959px),(min-width:1101px) and (max-width:1439px){.tabs .tab{padding:15px 9px 12px}.tabs .tab svg.i{display:none}}
+
+/* ---------- эффект на себя: несколько изменений, формулы, выбор с поиском ---------- */
+.fx-ed{flex:1 1 100%;display:block;min-width:0}
+.fx-ed .fx-h+.fx-list{margin-top:6px}
+.fx-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.fx-h .ph-add{margin-left:auto}
+.fx-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));align-items:start;gap:6px}
+.fx-row{display:flex;align-items:center;gap:5px;min-width:0;padding:3px 3px 3px 4px;border:1px solid var(--line2);border-radius:10px;background:var(--card)}
+.fx-row.wide{grid-column:1/-1}
+.fx-row input,.fx-row select{font-size:13px;padding:4px 8px}
+.fx-row select{flex:0 1 auto;min-width:0}
+.fx-row .fx-v{flex:1 1 60px;width:60px;font-weight:600}
+.fx-row .fx-ft{flex:0 1 74px}
+.fx-row .fx-note{flex:1 1 auto}
+.fx-kb{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:230px;flex:0 1 auto;padding:4px 7px 4px 9px;border-radius:8px;border:1px solid var(--line2);background:var(--field);color:var(--text);font-size:13px;font-weight:500;cursor:pointer}
+.fx-kb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-kb svg.i{width:13px;height:13px;flex:none;opacity:.55}
+.fx-kb:hover{border-color:var(--acc)}
+.fx-kb.none{color:var(--dim);border-style:dashed}
+.fx-w{font-size:12px;color:var(--dim);flex:none}
+.fx-pv{flex:none;font:700 12px var(--num);color:#5fe0a4;white-space:nowrap;letter-spacing:0;text-transform:none}
+.fx-pv:empty{display:none}
+.fx-pv.bad{color:#ff7a80}
+.fx-row .fx-x{flex:none;margin-left:auto;padding:3px;min-width:0;opacity:.6}
+.fx-row .fx-x:hover{opacity:1}
+.pop.fxkp{width:290px;max-height:min(380px,calc(100vh - 20px))}
+.fxk-h{display:flex;align-items:center;gap:6px;padding:6px 12px}
+.fxk-h svg.i{width:15px;height:15px;color:var(--dim);flex:none}
+.fxk-h input{flex:1;border:0;background:transparent;box-shadow:none!important;padding:4px 0;font-weight:500}
+.fxkp .pk-body{padding:4px 6px 8px}
+.fxkp .stk-g{margin:8px 8px 3px}
+.fxk-o{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;border:0;border-radius:7px;background:transparent;padding:5px 8px;text-align:left;font-size:13px;color:var(--text)}
+.fxk-o:hover{background:var(--card)}
+.fxk-o.on{color:var(--gem)}
+.fxk-o svg.i{width:14px;height:14px;flex:none}
+.fxk-g[hidden],.fxk-o[hidden]{display:none}
+/* преимущество / помеха от эффекта: уголок у значения броска */
+.fx-adv,.fx-dis{position:relative}
+.fx-adv::after,.fx-dis::after{content:'';position:absolute;right:-3px;border:4px solid transparent;pointer-events:none}
+.fx-adv::after{top:-3px;border-bottom:5px solid #5fe0a4;border-top:0}
+.fx-dis::after{bottom:-3px;border-top:5px solid #ff7a80;border-bottom:0}
+.ab-sc input.fxon{color:#5fe0a4}.ab-sc input.fxon.fxdn{color:#ff7a80}
+input.ov.fxon[data-ovs]{color:#5fe0a4}
+.cond.fxc{border-style:solid;border-color:color-mix(in srgb,var(--gem) 60%,transparent);color:var(--hi);background:color-mix(in srgb,var(--gem) 12%,transparent)}
+.row-more label.fx-dur{flex-direction:row;align-items:center;gap:8px}
+.fx-row>.fx-kb:first-child{flex:none;max-width:200px}
+.fx-row[data-ty="sub"]>.fx-kb:not(:first-child),.fx-row[data-ty="adv"]>.fx-kb:not(:first-child){flex:0 1 auto}
+.fx-row[data-ty="sub"] select{flex:none}

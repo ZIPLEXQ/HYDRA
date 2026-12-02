@@ -166,11 +166,11 @@ function profsHtml(c) {
   </section>`;
 }
 
-const TABS = [['combat', 'Бой', 'swords'], ['attacks', 'Атаки', 'sword'], ['spells', 'Заклинания', 'book'], ['inv', 'Инвентарь', 'bag'], ['feats', 'Особенности', 'star'], ['journal', 'Журнал', 'scroll'], ['bio', 'Описание', 'feather']];
+const TABS = [['combat', 'Бой', 'swords'], ['attacks', 'Атаки', 'sword'], ['spells', 'Заклинания', 'book'], ['inv', 'Инвентарь', 'bag'], ['feats', 'Особенности', 'star'], ['journal', 'Журнал', 'scroll'], ['notes', 'Заметки', 'edit'], ['bio', 'Описание', 'feather']];
 function tabsHtml(c) {
   const t = App.tab;
   return `<nav class="tabs">${TABS.map(([k, n, i]) => `<button class="tab${k === t ? ' on' : ''}" data-act="tab" data-v="${k}">${ic(i)}${n}</button>`).join('')}</nav>
-  <div class="pane">${{ combat: combatHtml, attacks: attacksHtml, spells: spellsHtml, inv: invHtml, feats: featsHtml, journal: journalHtml, bio: bioHtml }[t](c)}</div>`;
+  <div class="pane">${{ combat: combatHtml, attacks: attacksHtml, spells: spellsHtml, inv: invHtml, feats: featsHtml, journal: journalHtml, notes: notesHtml, bio: bioHtml }[t](c)}</div>`;
 }
 const empty = t => `<p class="empty">${t}</p>`;
 // имя строки: щелчок раскрывает описание; карандаш справа включает переименование
@@ -530,9 +530,9 @@ function invHtml(c) {
 }
 function itemRow(i) {
   const o = OPEN.has(i.id), p = `items.${i.id}.`;
-  return `<div class="row it${o ? ' open' : ''}">
+  return `<div class="row it${o ? ' open' : ''}" data-dnd="items" data-id="${i.id}">
     <div class="it-main">
-      <span class="it-flags"><button class="flag${i.fav ? ' on' : ''}" data-act="fav" data-v="${i.id}" title="Показывать в бою (расходники)">${ic('star')}</button><button class="flag${i.eq ? ' on' : ''}" data-act="equip" data-v="${i.id}" title="${i.cat === 'weapon' ? 'В руках: атака появится в «Бою»' : i.cat === 'armor' ? 'Надето: учитывается в КД' : 'Надето / в руках'}">${ic('shield')}</button></span>
+      <span class="it-flags">${GRIP}<button class="flag${i.fav ? ' on' : ''}" data-act="fav" data-v="${i.id}" title="Показывать в бою (расходники)">${ic('star')}</button><button class="flag${i.eq ? ' on' : ''}" data-act="equip" data-v="${i.id}" title="${i.cat === 'weapon' ? 'В руках: атака появится в «Бою»' : i.cat === 'armor' ? 'Надето: учитывается в КД' : 'Надето / в руках'}">${ic('shield')}</button></span>
       <span class="it-nm">${nameCell(p + 'name', i.id, i.name)}${itemBadge(i)}${itemChHtml(i)}</span>
       <span class="it-tags">${(i.tags || []).map(t => Tags.chip(t)).join('')}<button class="icon tg-add" data-act="tagpick" data-v="${i.id}" title="Теги">${ic('tag')}</button></span>
       <span class="qty"><button class="icon" data-act="qty" data-v="${i.id}" data-n="-1">${ic('minus')}</button>${fld(p + 'qty', i.qty ?? 1, 'q', '1', 'n')}<button class="icon" data-act="qty" data-v="${i.id}" data-n="1">${ic('plus')}</button></span>
@@ -603,6 +603,48 @@ function journalHtml(c) {
   </section>`;
 }
 
+/* ---------- Заметки: свои записи без дат (c.notes), новые сверху, порядок — перетаскиванием ---------- */
+function notesHtml(c) {
+  const list = c.notes ||= [];
+  return `<section class="blk">${H('Заметки', `<button class="ph-add" data-act="add-note">${ic('plus')}Заметка</button>`)}
+    <div class="rows">${list.map(n => `<div class="row jr nt" data-dnd="notes" data-id="${n.id}">
+      <div class="jr-main">${GRIP}${fld(`notes.${n.id}.title`, n.title, 'nm', 'Заголовок')}<button class="icon danger" data-act="del-note" data-v="${n.id}" title="Удалить заметку">${ic('trash')}</button></div>
+      ${area(`notes.${n.id}.text`, n.text, 'Текст заметки')}
+    </div>`).join('') || empty('Свои записи: планы, догадки, имена, списки, что угодно.')}</div>
+  </section>`;
+}
+
+/* ---------- Перетаскивание строк за ручку (предметы, заметки) ----------
+   Строка: data-dnd="<массив персонажа>" data-id. Тянем за .grip, линия показывает место, отпустили — порядок сохранён.
+   С фильтром по тегу переставляется относительно видимых соседей. */
+const GRIP = `<span class="grip" title="Перетащите, чтобы переставить"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>`;
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest?.('.grip'), row = g?.closest('[data-dnd]');
+  if (!row || e.button) return;
+  e.preventDefault();
+  const key = row.dataset.dnd, box = row.parentElement, id = row.dataset.id;
+  let tgt = null, after = false;
+  const clear = () => box.querySelectorAll('.dnd-b,.dnd-a').forEach(x => x.classList.remove('dnd-b', 'dnd-a'));
+  row.classList.add('dragging'); document.body.classList.add('dnd-on');
+  const move = ev => {
+    const rows = [...box.children].filter(r => r.dataset.dnd === key && r !== row);
+    clear(); tgt = rows.find(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; }) || null; after = false;
+    if (!tgt && rows.length) { tgt = rows.at(-1); after = true; }
+    tgt?.classList.add(after ? 'dnd-a' : 'dnd-b');
+  };
+  const up = () => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    clear(); row.classList.remove('dragging'); document.body.classList.remove('dnd-on');
+    const arr = App.cur?.[key]; if (!tgt || !Array.isArray(arr)) return;
+    const from = arr.findIndex(x => x.id === id); if (from < 0) return;
+    const [it] = arr.splice(from, 1); let to = arr.findIndex(x => x.id === tgt.dataset.id);
+    if (to < 0) { arr.splice(from, 0, it); return; }
+    arr.splice(to + (after ? 1 : 0), 0, it);
+    if (arr.indexOf(it) !== from) { App.touch(); App.render(); }
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+
 /* ---------- Описание ---------- */
 function bioHtml(c) {
   const b = c.bio, p = 'bio.';
@@ -650,14 +692,15 @@ function refresh() {
   for (const el of $$('[data-ov]', root)) {
     const k = el.dataset.ov, fmt = el.dataset.fmt, a = R.auto[k], o = c.ov[k];
     const f = v => fmt === 'sign' && typeof v === 'number' ? sg(v) : (v ?? '');
-    const d = R.fx?.[k] || 0;
-    el.placeholder = f(typeof a === 'number' ? a + d : a);
-    el.classList.toggle('fxon', !!d); el.classList.toggle('fxdn', d < 0);
+    const d = R.fx?.[k] || 0, sfx = R.fxs?.[k] || '';
+    el.placeholder = f(typeof a === 'number' ? a + d : a && sfx ? a + sfx : a);
+    el.classList.toggle('fxon', !!sfx);
+    if (!sfx) el.classList.toggle('fxon', !!d); el.classList.toggle('fxdn', d < 0);
     if (d) el.dataset.fxt = `С эффектами: ${d > 0 ? '+' : ''}${d}`;
-    if (document.activeElement !== el) el.value = o != null ? f(typeof o === 'number' ? o + d : o) : '';
+    if (document.activeElement !== el) el.value = o != null ? f(typeof o === 'number' ? o + d : o + sfx) : '';
     el.classList.toggle('man', o != null);
     el.title = o != null ? `Вписано вручную. Формула дала бы ${f(a) || '—'}. Очистите поле, чтобы вернуть формулу.` : (formulaOf(k) || (k.startsWith('hit_') ? 'Попадание: модификатор + бонус мастерства + магический бонус' : k.startsWith('dmg_') ? 'Урон: кость + модификатор + магический бонус' : ''));
-    if (d) el.title += (el.title ? '\n' : '') + `Эффекты: ${d > 0 ? '+' : ''}${d} (${(c.effects || []).filter(e => e.mods.some(m => m.k === k)).map(e => e.name).join(', ')})`;
+    if (d || sfx) el.title += (el.title ? '\n' : '') + `Эффекты: ${sfx || ((d > 0 ? '+' : '') + d)}${R.fxBy?.[k] ? ` (${R.fxBy[k].join(', ')})` : ''}`;
   }
   // значения-кнопки бросков (модификатор, спасбросок, навык): только показ, правится значение характеристики
   for (const el of $$('[data-rv]', root)) { const k = el.dataset.rv, d = R.fx?.[k] || 0; el.textContent = sg(rollVal(R, k)); el.classList.toggle('fxon', !!d); el.closest('.ab-mod')?.classList.toggle('fxon', !!d); }
@@ -714,6 +757,7 @@ function refresh() {
   if (hp) hp.innerHTML = pips(Math.min(hdT, 20), hdT - used, 'hd', '', 'dia');
   const load = c.items.reduce((s, i) => s + (num(i.w) || 0) * (num(i.qty) || 0), 0);
   out('load', +load.toFixed(2));
+  if (typeof fxRefresh === 'function') fxRefresh(c, R, root);
   bar('load', load / (R.val.carry || 1) * 100);
   $('[data-bar="load"]', root)?.classList.toggle('over', load > R.val.carry);
 }
@@ -755,6 +799,12 @@ const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2
 
 /* ================= действия ================= */
 const byId = (arr, id) => arr.find(x => x.id === id);
+// преимущество и помеха вместе гасят друг друга (по правилам — сколько бы их ни было)
+function rollAdvMix(e, extra) {
+  const l = [e.shiftKey ? 'adv' : (e.ctrlKey || e.altKey || e.metaKey) ? 'dis' : '', ...extra].filter(Boolean);
+  const a = l.includes('adv'), d = l.includes('dis');
+  return a && !d ? 'adv' : d && !a ? 'dis' : '';
+}
 const ACTS = {
   async portrait() {
     const f = await pickFile('image/*'); if (!f) return;
@@ -766,16 +816,16 @@ const ACTS = {
   skill(b) { const s = App.cur.skills; s[b.dataset.v] = ((s[b.dataset.v] || 0) + 1) % 3; },
   exh(b) { const n = +b.dataset.n, c = App.cur; c.exhaustion = c.exhaustion === n ? n - 1 : n; },
   cond(b) { const c = App.cur, v = b.dataset.v; c.conditions = c.conditions.includes(v) ? c.conditions.filter(x => x !== v) : [...c.conditions, v]; },
-  // проверка, спасбросок или навык: к20 + значение; Shift — преимущество, Ctrl/Alt — помеха
+  // проверка, спасбросок или навык: к20 + значение; Shift — преимущество, Ctrl/Alt — помеха; эффекты добавляют свои
   chk(b) {
     const mod = rollVal(App.R, b.dataset.k), e = CHK_EV;
     const auto = typeof edAutoDis === 'function' ? edAutoDis(App.cur, b.dataset.k) : '';
-    let adv = e.shiftKey ? 'adv' : (e.ctrlKey || e.altKey || e.metaKey) ? 'dis' : '';
-    if (auto) adv = adv === 'adv' ? '' : 'dis';   // истощение 2014: помеха (преимущество её гасит)
+    const adv = rollAdvMix(e, [auto && 'dis', fxAdv(App.R, b.dataset.k)]);
     const r1 = 1 + Math.floor(Math.random() * 20), r2 = adv ? 1 + Math.floor(Math.random() * 20) : 0;
     const keep = adv === 'adv' ? Math.max(r1, r2) : adv === 'dis' ? Math.min(r1, r2) : r1;
     const dice = [{ f: 20, r: keep }]; if (adv) dice.push({ f: 20, r: keep === r1 ? r2 : r1, col: '#55525c' });
-    Anim.dice(b.dataset.n, dice, mod, keep + mod, adv ? `${adv === 'adv' ? 'преимущество' : 'помеха'}: ${r1} и ${r2}` : '');
+    const xd = fxRollDice(App.R, b.dataset.k);
+    Anim.dice(b.dataset.n, [...dice, ...xd.dice], mod, keep + mod + xd.sum, [adv && `${adv === 'adv' ? 'преимущество' : 'помеха'}: ${r1} и ${r2}`, xd.text && 'эффекты ' + xd.text].filter(Boolean).join(' · '));
     return 'keep';
   },
   'death-roll'() {
@@ -832,13 +882,13 @@ const ACTS = {
   'roll-hit'(b) {
     if (atkBlocked(App.cur)) { toast(ATK_NO); return 'keep'; }
     const c = App.cur, a = byId(c.attacks, b.dataset.v), h = rollVal(App.R, 'hit_' + a.id), e = CHK_EV;
-    let adv = e.shiftKey ? 'adv' : (e.ctrlKey || e.altKey || e.metaKey) ? 'dis' : '';
-    if (typeof edAutoDis === 'function' && edAutoDis(c, 'hit_')) adv = adv === 'adv' ? '' : 'dis';
+    const adv = rollAdvMix(e, [typeof edAutoDis === 'function' && edAutoDis(c, 'hit_') && 'dis', fxAdv(App.R, 'hit_' + a.id)]);
     const r1 = 1 + Math.floor(Math.random() * 20), r2 = adv ? 1 + Math.floor(Math.random() * 20) : 0, keep = adv === 'adv' ? Math.max(r1, r2) : adv === 'dis' ? Math.min(r1, r2) : r1;
     const dice = [{ f: 20, r: keep }]; if (adv) dice.push({ f: 20, r: keep === r1 ? r2 : r1, col: '#55525c' });
     c.turn.crit = keep === 20 ? a.id : '';
-    const note = [atkSpend(c), adv && `${adv === 'adv' ? 'преимущество' : 'помеха'}: ${r1} и ${r2}`, keep === 20 && 'КРИТ: урон с удвоенными костями', keep === 1 && 'промах'].filter(Boolean).join(' · ');
-    Anim.dice(`${a.name}: попадание`, dice, h, keep + h, note);
+    const xd = fxRollDice(App.R, 'hit_' + a.id);
+    const note = [atkSpend(c), adv && `${adv === 'adv' ? 'преимущество' : 'помеха'}: ${r1} и ${r2}`, xd.text && 'эффекты ' + xd.text, keep === 20 && 'КРИТ: урон с удвоенными костями', keep === 1 && 'промах'].filter(Boolean).join(' · ');
+    Anim.dice(`${a.name}: попадание`, [...dice, ...xd.dice], h, keep + h + xd.sum, note);
     App.touch(); App.render(); return 'keep';
   },
   multi(b) { multiPicker(b); return 'keep'; },
@@ -882,6 +932,8 @@ const ACTS = {
   'add-feat'() { const f = { id: uid(), name: '', lvl: num(App.cur.level) || 1, src: 'Класс', type: 'passive', max: '', used: 0, reset: 'long', desc: '' }; OPEN.add(f.id); App.cur.features.push(f); App.focusNew = `features.${f.id}.name`; },
   'del-feat'(b) { App.snap('Особенность удалена'); App.cur.features = App.cur.features.filter(x => x.id !== b.dataset.v); },
   'add-jr'() { const j = { id: uid(), date: new Date().toISOString().slice(0, 10), title: '', text: '' }; App.cur.journal.push(j); App.focusNew = `journal.${j.id}.title`; },
+  'add-note'() { const n = { id: uid(), title: '', text: '' }; (App.cur.notes ||= []).unshift(n); App.focusNew = `notes.${n.id}.title`; },
+  'del-note'(b) { App.snap('Заметка удалена'); App.cur.notes = (App.cur.notes || []).filter(x => x.id !== b.dataset.v); },
   'del-jr'(b) { App.snap('Запись удалена'); App.cur.journal = App.cur.journal.filter(x => x.id !== b.dataset.v); },
 };
 // сотворить: тратит ячейку (своего круга или выше) и действие нужного типа
@@ -936,9 +988,11 @@ Object.assign(ACTS, {
 });
 
 /* ---------- зрение: c.vision = { dark, blind, tremor, true } в футах ---------- */
+// своё значение и от эффектов: берётся большее
+const fxMerge = (own, fx) => { const v = { ...(own || {}) }; for (const k in fx || {}) v[k] = typeof fx[k] === 'boolean' ? v[k] || fx[k] : Math.max(num(v[k]) || 0, fx[k]); return v; };
 const VISION = [['dark', 'Тёмное зрение', 'Тёмное'], ['blind', 'Слепое зрение', 'Слепое'], ['tremor', 'Чувство вибраций', 'Вибрации'], ['true', 'Истинное зрение', 'Истинное']];
 function visionCell(c) {
-  const v = c.vision || {}, on = VISION.filter(([k]) => num(v[k]) > 0);
+  const v = fxMerge(c.vision, App.R?.vis), on = VISION.filter(([k]) => num(v[k]) > 0);
   const first = on[0], more = on.length - 1;
   return `<button class="vis-c" data-act="vision" title="${on.length ? esc(on.map(([k, n]) => `${n} ${v[k]} фт`).join(', ')) : 'Особое зрение: тёмное, слепое, истинное, чувство вибраций'}">
     <b>${first ? num(v[first[0]]) : '—'}${more > 0 ? `<i>+${more}</i>` : ''}</b><span>${first ? first[2] + ' зр.' : 'Зрение'}</span></button>`;
@@ -1092,7 +1146,7 @@ ACTS['xp-calc'] = b => { xpCalc(b); return 'keep'; };
 /* ---------- другие скорости: c.speeds = { swim, climb, fly, burrow, hover } в футах; видны только заданные ---------- */
 const SPEEDS = [['swim', 'Плавание', 'wave', 'плав.'], ['climb', 'Лазание', 'mountain', 'лаз.'], ['fly', 'Полёт', 'feather', 'полёт'], ['burrow', 'Копание', 'cave', 'коп.']];
 function speedXHtml(c) {
-  const v = c.speeds || {}, on = SPEEDS.filter(([k]) => num(v[k]) > 0);
+  const v = fxMerge(c.speeds, App.R?.spd), on = SPEEDS.filter(([k]) => num(v[k]) > 0);
   return `<button class="spd-x${on.length ? '' : ' none'}" data-act="speeds" title="${on.length ? esc(on.map(([k, n]) => `${n} ${v[k]} фт${k === 'fly' && v.hover ? ' (парение)' : ''}`).join(', ')) : 'Плавание, лазание, полёт, копание'}">${on.length ? on.map(([k, , i]) => `<i>${ic(i)}${num(v[k])}</i>${k === 'fly' && v.hover ? `<i class="spd-hvi" title="Парение">${ic('wind')}</i>` : ''}`).join('') : `${ic('plus')}ещё`}</button>`;
 }
 function speedPicker(anchor) {

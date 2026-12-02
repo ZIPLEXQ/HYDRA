@@ -17,7 +17,9 @@ function defStripHtml(c) {
   </div>`;
 }
 function defChips(c) {
-  const d = defOf(c);
+  const o = defOf(c), f = App.R?.def || {}, d = {};
+  for (const k of ['res', 'imm', 'vul', 'cimm']) d[k] = [...new Set([...o[k], ...(f[k] || [])])];
+  const defCount = () => d.res.length + d.imm.length + d.vul.length + d.cimm.length;
   const chip = (n, k) => { const t = DEF_DMG.find(x => x[0] === n); return `<span class="df-chip df-${k}" style="--dc:${t?.[2] || '#c9c5bd'}" title="${esc(DEF_KINDS.find(x => x[0] === k)[1] + ': ' + (DEF_HINT[n] || n))}">${esc(t?.[1] || n)}</span>`; };
   const grp = (k, label) => d[k].length ? `<span class="df-g"><i>${label}</i>${d[k].map(n => chip(n, k)).join('')}</span>` : '';
   if (!defCount(c)) return '<span class="pf-none">—</span>';
