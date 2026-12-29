@@ -122,7 +122,7 @@ function rowMenu(anchor, k, id) {
 function cbOpenIn(tab, id) {
   App.tab = tab; Store.save('pg.tab', tab); OPEN.add(id); App.render();
   const el = $(`#sheet [data-act="rename"][data-v="${id}"]`)?.closest('.row');
-  if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
+  if (el) { el.scrollIntoView({ block: 'center', behavior: Anim.scroll }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
 }
 
 /* ---------- новый раздел ---------- */

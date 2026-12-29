@@ -5,7 +5,7 @@
    Копия, открытая с диска: сверяемся с сайтом и предлагаем открыть его или скачать архив. */
 'use strict';
 
-const APP_VERSION = '1.0.4';
+const APP_VERSION = '1.0.5';
 const UPDATE = {
   pages: 'https://ziplexq.github.io/HYDRA/',
   repo: 'https://github.com/ZIPLEXQ/HYDRA',
@@ -223,6 +223,12 @@ function openSettings() {
   const draw = () => `<div class="mbox setbox">
     <div class="mh"><b>Настройки</b><button class="icon" data-x="1" title="Закрыть">${ic('x')}</button></div>
     <section class="st-sec">
+      <h4>Оформление</h4>
+      <label class="rm-sw st-sw"><span>Анимации</span><input type="checkbox" role="switch" id="st-anim"${Anim.on ? ' checked' : ''}><i></i></label>
+      <p class="mnote st-hint">Если приложение подтормаживает, выключите: движение, живой фон и эффекты пропадут, а броски, хиты и всё остальное будут работать как прежде.</p>
+      <div class="st-spd${Anim.on ? '' : ' off'}"><span>Бросок кубов</span><div class="seg">${[['slow', 'Обычный'], ['fast', 'Быстрый'], ['now', 'Сразу']].map(([k, n]) => `<button type="button" data-spd="${k}" class="${Anim.spd === k ? 'on' : ''}"${Anim.on ? '' : ' disabled'}>${n}</button>`).join('')}</div></div>
+    </section>
+    <section class="st-sec">
       <h4>Обновления</h4>
       <div class="st-ver"><span>Версия</span><b>${esc(APP_VERSION)}</b><span class="st-where">${where}</span></div>
       <p class="mnote st-hint">${UPD.mode === 'file' ? 'Новые версии выходят на сайте и в программах для Windows и macOS.' : UPD.mac ? 'Когда выходит новая версия, программа сообщит об этом и даст ссылку на скачивание.' : 'Новая версия скачивается сама, а по кнопке ставится сразу: персонаж сохранится, приложение перезапустится.'}</p>
@@ -230,13 +236,16 @@ function openSettings() {
       <button class="primary st-check" data-check="1"${busy() ? ' disabled' : ''}>${ic('refresh')} Проверить обновления</button>
     </section>
   </div>`;
+  // без анимаций результат и так виден сразу, выбор скорости приглушён
+  const spdDraw = () => { $('.st-spd')?.classList.toggle('off', !Anim.on); $$('.st-spd button').forEach(b => { b.disabled = !Anim.on; b.classList.toggle('on', b.dataset.spd === Anim.spd); }); };
   const m = modal(draw, (e, { close }) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.x) { UPD.listen = null; close(); }
+    else if (b.dataset.spd) { Anim.setSpd(b.dataset.spd); spdDraw(); }
     else if (b.dataset.site) window.open(UPDATE.pages, '_blank');
     else if (b.dataset.dl) window.open(UPDATE.repo + '/releases/latest', '_blank');
     else if (b.dataset.check && !busy()) runUpdate(set);
-  });
+  }, { change: e => { if (e.target.id === 'st-anim') { Anim.set(e.target.checked); spdDraw(); } } });
   const set = s => {
     st = s;
     if (!document.querySelector('#modal .setbox')) { // окно закрыли — дальше только полоска внизу

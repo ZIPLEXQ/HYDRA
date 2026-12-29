@@ -1,0 +1,20 @@
+/* Переключатель «Анимации» в настройках (Anim.set в js/anim.js).
+   Выключено — на <html> стоит класс no-anim: ничего не движется, тяжёлые живые слои убраны.
+   Файл подключается последним. Новые анимации выключаются сами; если элемент без анимации
+   выглядит неправильно (например, застывшая вспышка), добавьте его сюда. */
+html.no-anim::before,html.no-anim *,html.no-anim *::before,html.no-anim *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+/* слои, которые без движения не имеют смысла: частицы, блики, вспышки */
+.no-anim .lc-fx,.no-anim .bk-spark,.no-anim .hp-cross,.no-anim .lvl-spark{display:none!important}
+.no-anim .hp-bar>i::after,.no-anim .bk-cover::after,.no-anim .lc-tile.on::after,.no-anim .prep.rune.ign::after,.no-anim .lvl.lvl-fx::after{display:none!important}
+.no-anim .lc-tile{transform:none!important}
+/* размытие под шапкой и плашками пересчитывается при прокрутке — вместо него плотный фон */
+.no-anim .top,.no-anim #dice-tray,.no-anim .upd-bar,.no-anim .pt-tools button{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.no-anim .top{background:color-mix(in srgb,var(--bg) 97%,transparent)}
+.no-anim #dice-tray,.no-anim .upd-bar{background:var(--panel)}
+/* цифра урона и лечения просто показывается над полоской и исчезает */
+.no-anim .hp-float{transform:translateX(-50%)}
+/* подсветка найденной строки: ровная рамка вместо вспышки */
+.no-anim .row.flash,.no-anim .gs-flash{box-shadow:0 0 0 2px var(--acc)}
+
+/* Анимации включены, но открыто окно: лист под ним замирает и не тратит силы */
+html.m-open::before,.m-open body::after,.m-open #sheet *,.m-open #sheet *::before,.m-open #sheet *::after{animation-play-state:paused!important}

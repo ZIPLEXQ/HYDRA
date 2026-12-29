@@ -28,7 +28,7 @@ const ptClass = c => {
   return k ? { k, col: libArt(k)[1] } : null;
 };
 // две стрелки вверх, бегут снизу вверх
-const LVL_UP_IC = '<svg class="i lu-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a1" d="M6 19l6-6 6 6"/><path class="a2" d="M6 11l6-6 6 6"/></svg>';
+const LVL_UP_IC = '<span class="lu-ic" aria-hidden="true"><svg class="a1" viewBox="0 0 24 24"><path d="M6 19l6-6 6 6"/></svg><svg class="a2" viewBox="0 0 24 24"><path d="M6 11l6-6 6 6"/></svg></span>';
 
 /* ================= разметка ================= */
 function sheetHtml(c) {
@@ -479,7 +479,7 @@ const RUNES = [
   'M12 2a10 10 0 1 0 .01 0M6.3 6.3h11.4v11.4H6.3zM12 3.9l8.1 8.1-8.1 8.1L3.9 12zM12 9.8a2.2 2.2 0 1 0 .01 0', // 9
 ];
 const runeHue = l => 185 + l * 12;
-const runeBtn = (s, l) => `<button class="prep rune${s.prep !== false ? ' on' : ''}" data-act="prep" data-v="${s.id}" data-l="${l}" style="--rh:${runeHue(l)}" title="${s.prep !== false ? 'Подготовлено, показывается в бою. Нажмите, чтобы погасить' : 'Не подготовлено. Нажмите, чтобы зажечь руну'}"><svg viewBox="0 0 24 24"><circle class="rn-ring" cx="12" cy="12" r="11.5"/><path class="rn-g" d="${RUNES[clamp(l, 0, 9)]}"/></svg></button>`;
+const runeBtn = (s, l) => `<button class="prep rune${s.prep !== false ? ' on' : ''}" data-act="prep" data-v="${s.id}" data-l="${l}" style="--rh:${runeHue(l)}" title="${s.prep !== false ? 'Подготовлено, показывается в бою. Нажмите, чтобы погасить' : 'Не подготовлено. Нажмите, чтобы зажечь руну'}"><svg class="rn-r" viewBox="0 0 24 24"><circle class="rn-ring" cx="12" cy="12" r="11.5"/></svg><svg class="rn-s" viewBox="0 0 24 24"><path class="rn-g" d="${RUNES[clamp(l, 0, 9)]}"/></svg></button>`;
 /* значок круга в стиле рун */
 const lvBadge = l => `<span class="lv" style="--rh:${runeHue(l)}" title="${l ? l + ' круг' : 'Заговор'}">${l || '✦'}</span>`;
 

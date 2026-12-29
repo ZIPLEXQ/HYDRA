@@ -53,7 +53,7 @@ function libSpells(pre = {}) {
     const q = libLow(st.q).trim();
     return LIB.spells.filter(s => (st.lvl === '' || s.lvl === +st.lvl) && (!st.cls || s.classes.includes(st.cls)) && (!st.sch || s.school === st.sch) && (!q || libLow(s.name).includes(q) || libLow(s.en).includes(q)));
   };
-  const row = (s, H, i) => `<button class="ls-row${H.has(s.id) ? ' have' : ''}${st.sel === s.id ? ' sel' : ''}" data-sp="${s.id}" style="--i:${i}" title="${esc(s.name)}${s.en ? ' · ' + esc(s.en) : ''}">
+  const row = (s, H, i) => `<button class="ls-row${H.has(s.id) ? ' have' : ''}${st.sel === s.id ? ' sel' : ''}" data-sp="${s.id}" style="--i:${i}${i < 40 ? '' : ';animation:none'}" title="${esc(s.name)}${s.en ? ' · ' + esc(s.en) : ''}">
       <span class="ls-lv">${s.lvl}</span>${schoolIc(s.school)}<span class="ls-n">${esc(s.name)}</span>
       <span class="ls-mk">${s.conc ? '<i class="k" title="Концентрация"></i>' : ''}${s.ritual ? '<i class="r" title="Ритуал"></i>' : ''}</span>
       <span class="ls-cp">${compFlags(s.comp)}</span>${H.has(s.id) ? `<span class="ls-ok">${ic('check')}</span>` : ''}

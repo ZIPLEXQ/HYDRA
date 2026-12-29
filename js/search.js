@@ -62,7 +62,7 @@ function gsGo(x) {
     App.render();
     setTimeout(() => {
       const el = $(`[data-v="${x.id}"]`)?.closest('.row,.jr,section') || $(`[data-k^="journal.${x.id}."]`);
-      if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('gs-flash'); setTimeout(() => el.classList.remove('gs-flash'), 1600); }
+      if (el) { el.scrollIntoView({ block: 'center', behavior: Anim.scroll }); el.classList.add('gs-flash'); setTimeout(() => el.classList.remove('gs-flash'), 1600); }
     }, 30);
     return;
   }

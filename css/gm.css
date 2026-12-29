@@ -166,21 +166,43 @@ body.gm-mode{padding-right:0!important}
 .gm-tgl:has(input:checked){color:var(--man);border-color:color-mix(in srgb,var(--man) 50%,var(--line2))}
 .gm-tgl .i{width:14px;height:14px}
 .gm-ilist{display:flex;flex-direction:column;gap:6px}
-.gm-irow{display:grid;grid-template-columns:34px 64px 40px minmax(0,1fr) auto auto auto auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--pc,var(--line2))}
-.gm-irow.on{border-color:color-mix(in srgb,var(--acc) 60%,var(--line2));border-left-color:var(--acc);background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 12%,var(--panel)),var(--panel) 60%);box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 25%,transparent)}
+/* игрок — зелёный, враг — красный, союзник — жёлтый (во всех темах) */
+.k-pc{--kc:#45c97c}.k-foe{--kc:#f0555c}.k-ally{--kc:#f0c23c}
+.gm-kseg{display:flex;gap:3px;padding:3px;border-radius:999px;background:var(--field);border:1px solid var(--line2);flex:none}
+.gm-kseg button{padding:4px 9px;border-color:transparent;background:transparent;color:color-mix(in srgb,var(--kc) 55%,var(--dim))}
+.gm-kseg button.on{color:var(--kc);border-color:var(--kc);background:color-mix(in srgb,var(--kc) 14%,transparent)}
+.pop.gm-kpop{width:170px;padding:6px}
+.pop.gm-kpop .tm-opt svg.i{visibility:visible;color:var(--kc)}
+.pop.gm-kpop .tm-opt.on{background:color-mix(in srgb,var(--kc) 14%,transparent)}
+.gm-irow{display:grid;grid-template-columns:34px 64px 40px minmax(0,1fr) auto auto auto auto auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--kc)}
+.gm-irow.pc .gm-ihp{grid-column:5 / span 2;justify-self:end}
+.gm-irow.on{border-color:color-mix(in srgb,var(--acc) 60%,var(--line2));border-left-color:var(--kc);background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 12%,var(--panel)),var(--panel) 60%);box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 25%,transparent)}
 .gm-irow.hid{opacity:.7}
 .gm-iturn{display:grid;place-items:center;font:700 13px var(--num);color:var(--dim2)}
 .gm-irow.on .gm-iturn{color:var(--acc2)}.gm-iturn .i{width:20px;height:20px}
 .gm-ini{text-align:center;font:700 17px var(--num);padding:4px}
-.gm-iav{width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--field);border:1px solid var(--line2);color:var(--dim)}
+.gm-iav{position:relative;width:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--kc) 12%,var(--field));border:1.5px solid var(--kc);color:var(--kc)}
+.gm-iav:hover{color:var(--kc);border-color:var(--kc);box-shadow:0 0 0 3px color-mix(in srgb,var(--kc) 22%,transparent)}
+.gm-iav>span{width:100%;height:100%;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.gm-iav>span .i{width:19px;height:19px}
+.gm-iav>i{position:absolute;right:-5px;bottom:-4px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1px solid var(--kc)}
+.gm-iav>i .i{width:11px;height:11px}
+/* мёртв: строка гаснет, значок серый и перечёркнут; хиты и лечение остаются рабочими */
+.gm-irow.dead{--kc:#77727a}
+.gm-irow.dead .gm-iturn,.gm-irow.dead .gm-ini,.gm-irow.dead .gm-in,.gm-irow.dead .gm-iac{opacity:.45}
+.gm-irow.dead .gm-in b{text-decoration:line-through}
+.gm-irow.dead .gm-iav img{filter:grayscale(1) brightness(.6)}
+.gm-irow.dead .gm-iav::after{content:"";position:absolute;left:-3px;right:-3px;top:calc(50% - 1px);height:2px;border-radius:2px;background:#b9b4bd;box-shadow:0 0 0 1.5px var(--field);transform:rotate(-45deg)}
 .gm-iav img{width:100%;height:100%;object-fit:cover}
 .gm-in{min-width:0;display:flex;flex-direction:column}
 .gm-in b{color:var(--hi);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm-in small em{font-style:normal;font-weight:600;color:var(--kc)}
 .gm-in small{font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gm-ihp,.gm-iac{display:flex;align-items:center;gap:4px;font:600 13px var(--num);color:var(--text);white-space:nowrap}
 .gm-ihp>.i{color:var(--acc2);width:14px;height:14px}.gm-iac>.i{color:var(--dim);width:14px;height:14px}
-.gm-ihp.mon input{width:52px;text-align:center;padding:3px 2px;font:700 14px var(--num)}
-.gm-ihp.mon small{color:var(--dim)}
+.gm-ihp.mon input{width:56px;text-align:center;padding:3px 2px;font:700 14px var(--num)}
+.gm-ihp.mon small{color:var(--dim);min-width:32px}
+.gm-irow .gm-iac{min-width:42px}
 .gm-ihp .icon{padding:3px}
 .gm-irow .icon.on{color:var(--man)}
 
@@ -195,12 +217,17 @@ body.gm-mode{padding-right:0!important}
 .gm-conds{display:flex;flex-wrap:wrap;gap:4px;padding:0 14px}
 .gm-conds span{font-size:11.5px;padding:1px 8px;border-radius:9px;border:1px solid var(--line2);color:var(--dim)}
 
+@media (max-width:1500px){.gm-hit button span{display:none}.gm-hit button{padding:5px 8px}}
 @media (max-width:1300px){.gm-body{grid-template-columns:minmax(0,1fr) 340px}.gm-code span,.gm-acts [data-g=leave] span{display:none}}
 @media (max-width:1050px){
   .gm-body{grid-template-columns:1fr}.gm-side{position:static;height:auto}.gm-hist{max-height:70vh}
   .gm-top{flex-wrap:wrap}.gm-tabs{order:3;margin:0;width:100%}.gm-tabs button{flex:1;justify-content:center}.gm-acts{margin-left:auto}
   .gm-notes{grid-template-columns:1fr}
-  .gm-irow{grid-template-columns:28px 56px 36px minmax(0,1fr) auto auto;}.gm-irow .gm-iac{display:none}
+  .gm-irow{grid-template-columns:28px 64px 40px minmax(0,1fr) auto auto}.gm-irow .gm-iac{display:none}
+  .gm-irow .gm-iturn{grid-area:1/1}.gm-irow .gm-ini,.gm-irow>.nspin{grid-area:1/2}.gm-irow .gm-iav{grid-area:1/3}.gm-irow .gm-in{grid-area:1/4}
+  .gm-irow [data-g=ihid]{grid-area:1/5}.gm-irow [data-g=idel]{grid-area:1/6}
+  .gm-irow .gm-ihp,.gm-irow.pc .gm-ihp{grid-area:2/1/auto/span 4;justify-self:start}.gm-irow .gm-hit{grid-area:2/4/auto/span 3;justify-self:end}
+
 }
 
 /* игроки: крупный портрет в карточках и листе */
@@ -222,3 +249,6 @@ body.gm-mode{padding-right:0!important}
 .rv-hb{display:flex;flex-direction:column;gap:6px;min-width:0}
 .rv-hb .rv-stats{margin-top:auto;padding-top:4px}
 .rv-h .rm-av.big{flex:none}
+
+/* телефон: вкладки стола помещаются целиком */
+@media (max-width:600px){.gm-tabs button{padding:6px 8px;gap:5px;font-size:12.5px;min-width:0}.gm-tabs .i{width:14px;height:14px}}

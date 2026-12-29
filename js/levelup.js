@@ -121,7 +121,7 @@ function openLevelUp() {
       st.mode = 'roll'; st.roll = 1 + Math.floor(Math.random() * die);
       Anim.dice(`Кости хитов, ${nl} уровень`, [{ f: die, r: st.roll }], con, Math.max(1, st.roll + con), 'к максимуму хитов');
       rd();
-      const em = $('.lu-opt.lu-r em'); em?.classList.add('lu-pop');
+      const em = $('.lu-opt.lu-r em'); if (em) { em.style.animationDelay = Anim.diceT[0] * .7 + 'ms'; em.classList.add('lu-pop'); }
     }
     else if (v === 'next') { st.pg++; rd(true); }
     else if (v === 'prev') { st.pg--; rd(true); }

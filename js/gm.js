@@ -7,6 +7,8 @@
 const GM_DICE = [4, 6, 8, 10, 12, 20, 100];
 const GM_PASS = [['pp', 'Внимательность', 'eye', 'Вним.'], ['pi', 'Проницательность', 'insp', 'Прониц.'], ['pv', 'Анализ', 'book', 'Анализ']];
 const GM_DC = [[5, 'Очень легко'], [10, 'Легко'], [15, 'Средне'], [20, 'Трудно'], [25, 'Очень трудно'], [30, 'Почти невозможно']];
+/* кто есть кто в бою: значок и цвет рядом с именем */
+const GM_KIND = [['pc', 'Игрок', 'user'], ['foe', 'Враг', 'skull'], ['ally', 'Союзник', 'flag']];
 const GM_CROWN = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 19h14"/></svg>';
 const GM_SWORDS = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 14.5 3 21M3 18l3 3M14.5 6.5 18 3h3v3l-3.5 3.5"/></svg>';
 const GM_NOTE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 11h8M8 15h8M8 19h5"/></svg>';
@@ -17,7 +19,7 @@ const GM_DIE = f => {
 
 const GM = {
   on: false, tab: 'party', filter: 'all', pool: {}, mod: 0, adv: '', hide: true, label: '',
-  passK: 'pp', passDc: '', kick: '',
+  passK: 'pp', passDc: '', kick: '', addKind: 'foe', amt: {},
   init: { list: [], round: 1, turn: 0 },
 
   enter() {
@@ -46,7 +48,7 @@ const GM = {
     const el = $('#gm'); if (el) { el.hidden = true; el.innerHTML = ''; }
     App.render();
   },
-  show() { scrollTo({ top: 0, behavior: 'smooth' }); },
+  show() { scrollTo({ top: 0, behavior: Anim.scroll }); },
   saveUi() { Store.save('pg.gmUi', { tab: this.tab, hide: this.hide, passK: this.passK }); },
 
   /* ---------- данные ---------- */
@@ -147,7 +149,7 @@ const GM = {
         <label class="gm-hide${this.hide ? ' on' : ''}" title="Скрытый бросок видите только вы"><input type="checkbox" data-g="hide"${this.hide ? ' checked' : ''}>${this.hide ? RM_EYEOFF : ic('eye')}${this.hide ? 'Скрыто' : 'Всем'}</label></div>
       <div class="gm-dset">${GM_DICE.map(f => `<button class="gm-die${this.pool[f] ? ' on' : ''}" data-g="die" data-v="${f}" title="Добавить к${f} (правый щелчок — убрать)">${GM_DIE(f)}<span>к${f}</span>${this.pool[f] ? `<b>${this.pool[f]}</b>` : ''}</button>`).join('')}</div>
       <div class="gm-drow">
-        <div class="gm-mod"><button class="icon" data-g="mod" data-v="-1">${ic('minus')}</button><input type="number" value="${this.mod}" data-g="modv" title="Модификатор"><button class="icon" data-g="mod" data-v="1">${ic('plus')}</button></div>
+        <div class="gm-mod"><button class="icon" data-g="mod" data-v="-1">${ic('minus')}</button><input type="number" data-spin="0" value="${this.mod}" data-g="modv" title="Модификатор"><button class="icon" data-g="mod" data-v="1">${ic('plus')}</button></div>
         <div class="seg gm-adv${has20 ? '' : ' off'}" title="${has20 ? '' : 'Для одного к20'}">${[['', 'Обычно'], ['adv', 'Преим.'], ['dis', 'Помеха']].map(([k, n]) => `<button class="${this.adv === k ? 'on' : ''}" data-g="adv" data-v="${k}"${has20 ? '' : ' disabled'}>${n}</button>`).join('')}</div>
       </div>
       <input class="gm-roll-in" data-g="label" value="${esc(this.label)}" placeholder="${e ? 'Что бросаем (необязательно)' : 'Или введите: 2к6+3'}">
@@ -212,6 +214,37 @@ const GM = {
     Room.send({ t: 'table', table: L.length ? { init: vis.map(x => ({ name: x.name, pc: !!x.pid })), round: this.init.round, turn: cur && !cur.hid ? vis.indexOf(cur) : -1 } : null });
   },
   sortInit() { const cur = this.init.list[this.init.turn]; this.init.list.sort((a, b) => (num(b.ini) || -99) - (num(a.ini) || -99) || (b.mod || 0) - (a.mod || 0)); this.init.turn = Math.max(0, this.init.list.indexOf(cur)); },
+  kind(x) { return GM_KIND.find(k => k[0] === (x.kind || (x.pid ? 'pc' : 'foe'))) || GM_KIND[1]; },
+  // мёртв: у существа 0 хитов, у игрока три провала (при 0 хитов он ещё бросает спасброски, ход у него есть)
+  dead(x) {
+    if (x.pid) { const c = Room.members.get(x.pid)?.char; return !!c && c.hp.cur <= 0 && (c.death?.f || 0) >= 3; }
+    return x.hp != null && x.hp !== '' && num(x.hp) <= 0;
+  },
+  // следующий или предыдущий ход, мёртвые пропускаются
+  step(d) {
+    const I = this.init, n = I.list.length; let t = I.turn, r = I.round;
+    for (let i = 0; i < n; i++) {
+      t += d;
+      if (t >= n) { t = 0; r++; } else if (t < 0) { t = n - 1; r = Math.max(1, r - 1); }
+      if (!this.dead(I.list[t])) { I.turn = t; I.round = r; this.initSave(); return this.drawInit(); }
+    }
+    if (n) toast('В бою не осталось живых');
+  },
+  // урон и лечение числом, как в листе персонажа
+  hit(x, dir) {
+    const a = Math.max(0, Math.trunc(num($(`#gm [data-g="iamt"][data-v="${x.id}"]`)?.value) || 0));
+    if (x.hp == null || x.hp === '') return toast('Сначала впишите хиты');
+    if (!a) return;
+    const was = num(x.hp) || 0;
+    x.hp = dir < 0 ? Math.max(0, was - a) : Math.max(was, Math.min(num(x.hpmax) || Infinity, was + a));
+    this.initSave(); this.drawInit();
+    const el = $(`#gm .gm-irow[data-id="${x.id}"] .gm-ihp`);
+    if (el && x.hp !== was) Anim.floatNum(el, (dir < 0 ? '−' : '+') + Math.abs(x.hp - was), dir < 0 ? 'hurt' : 'heal');
+  },
+  kindMenu(b, x) {
+    popover(b, 'rowm gm-kpop', () => GM_KIND.map(([k, n, i]) => `<button class="tm-opt k-${k}${this.kind(x)[0] === k ? ' on' : ''}" data-kind="${k}">${ic(i)}<b>${n}</b></button>`).join(''),
+      (e, p) => { const o = e.target.closest('[data-kind]'); if (!o) return; x.kind = o.dataset.kind; p.close(); this.initSave(); this.drawInit(); });
+  },
   addParty(roll) {
     for (const m of this.pcs()) {
       let x = this.init.list.find(y => y.pid === m.pid);
@@ -223,7 +256,7 @@ const GM = {
   addMonster() {
     const f = $('#gm .gm-addm'), v = n => $(`[name=${n}]`, f).value.trim();
     const name = v('mn') || 'Существо', mod = num(v('mi')) || 0, hp = num(v('mh')), ac = v('ma'), n = Math.min(20, Math.max(1, num(v('mc')) || 1)), hid = $('[name=mhid]', f).checked;
-    for (let i = 0; i < n; i++) this.init.list.push({ id: uid(), name: n > 1 ? `${name} ${i + 1}` : name, mod, ini: 1 + Math.floor(Math.random() * 20) + mod, hp: isNaN(hp) ? null : hp, hpmax: isNaN(hp) ? null : hp, ac, hid });
+    for (let i = 0; i < n; i++) this.init.list.push({ id: uid(), name: n > 1 ? `${name} ${i + 1}` : name, mod, ini: 1 + Math.floor(Math.random() * 20) + mod, hp: isNaN(hp) ? null : hp, hpmax: isNaN(hp) ? null : hp, ac, hid, kind: this.addKind });
     this.sortInit(); this.initSave(); this.drawInit(); this.drawHead();
     $('#gm .gm-addm [name=mn]')?.focus();
   },
@@ -239,20 +272,21 @@ const GM = {
         <button class="primary" data-g="inext">${GM_SWORDS}Следующий ход</button>
         <button class="icon" data-g="iclear" title="Завершить бой (очистить)">${ic('trash')}</button>
       </div>
-      <div class="gm-addm"><span class="gm-lbl">Существо</span>
+      <div class="gm-addm"><div class="gm-kseg">${GM_KIND.map(([k, n, i]) => `<button type="button" class="k-${k}${this.addKind === k ? ' on' : ''}" data-g="akind" data-v="${k}" title="${n}" aria-label="${n}">${ic(i)}</button>`).join('')}</div>
         <input name="mn" placeholder="Название" class="grow"><input name="mi" type="number" placeholder="Иниц." title="Модификатор инициативы"><input name="mh" type="number" placeholder="Хиты"><input name="ma" placeholder="КД"><input name="mc" type="number" min="1" max="20" placeholder="Кол-во" title="Сколько таких">
         <label class="gm-tgl" title="Не показывать игрокам в порядке ходов"><input type="checkbox" name="mhid">${RM_EYEOFF}Скрыть</label>
         <button class="ghost" data-g="iadd">${ic('plus')}Добавить</button></div>
       <div class="gm-ilist">${L.length ? L.map((x, i) => {
         const m = x.pid && Room.members.get(x.pid), c = m?.char;
         const hp = c ? `${c.hp.cur}/${c.hp.max}` : null;
-        return `<div class="gm-irow${i === I.turn ? ' on' : ''}${x.pid ? ' pc' : ''}${x.hid ? ' hid' : ''}" style="${x.pid ? `--pc:${this.color(x.pid)}` : ''}">
+        const [kk, kn, ki] = this.kind(x), dead = this.dead(x), down = !dead && c && c.hp.cur <= 0;
+        return `<div class="gm-irow k-${kk}${i === I.turn ? ' on' : ''}${x.pid ? ' pc' : ''}${x.hid ? ' hid' : ''}${dead ? ' dead' : ''}" data-id="${x.id}">
           <span class="gm-iturn">${i === I.turn ? GM_SWORDS : i + 1}</span>
           <input class="gm-ini" type="number" value="${esc(x.ini)}" data-g="ini" data-v="${x.id}" title="Инициатива">
-          <span class="gm-iav">${c?.img ? `<img src="${c.img}" alt="">` : x.pid ? ic('user') : ic('skull')}</span>
-          <div class="gm-in"><b>${esc(x.name)}</b><small>${x.pid ? `игрок · ${esc(m?.name || '')}` : `иниц. ${sg(x.mod || 0)}`}</small></div>
+          <button class="gm-iav" data-g="ikind" data-v="${x.id}" title="${dead ? 'Мёртв · ' : ''}${kn}. Нажмите, чтобы сменить"><span>${c?.img ? `<img src="${c.img}" alt="">` : ic(ki)}</span>${c?.img ? `<i>${ic(ki)}</i>` : ''}</button>
+          <div class="gm-in"><b>${esc(x.name)}</b><small><em>${kn}</em>${x.pid ? (m?.name ? ` · ${esc(m.name)}` : '') : ` · иниц. ${sg(x.mod || 0)}`}${dead ? ' · мёртв' : down ? ' · при смерти' : ''}</small></div>
           ${x.pid ? `<span class="gm-ihp" title="Хиты игрока">${ic('heart')}${hp ?? '—'}</span><span class="gm-iac" title="КД">${ic('shield')}${esc(c?.ac ?? '—')}</span>`
-            : `<span class="gm-ihp mon">${ic('heart')}<button class="icon" data-g="ihp" data-v="${x.id}" data-n="-1">${ic('minus')}</button><input type="number" value="${x.hp ?? ''}" data-g="ihpv" data-v="${x.id}" placeholder="—"><small>/${x.hpmax ?? '—'}</small><button class="icon" data-g="ihp" data-v="${x.id}" data-n="1">${ic('plus')}</button></span><span class="gm-iac" title="КД">${ic('shield')}${esc(x.ac || '—')}</span>`}
+            : `<span class="gm-ihp mon">${ic('heart')}<input type="number" data-spin="0" min="0" value="${x.hp ?? ''}" data-g="ihpv" data-v="${x.id}" placeholder="—" title="Хиты сейчас"><small>/${x.hpmax ?? '—'}</small></span><span class="hp-ctl gm-hit"><button class="dmg" data-g="ihit" data-v="${x.id}" data-n="-1" title="Нанести урон">${ic('minus')}<span>Урон</span></button><input value="${esc(this.amt[x.id] ?? 1)}" inputmode="numeric" data-g="iamt" data-v="${x.id}" title="Сколько урона или лечения" aria-label="Сколько урона или лечения"><button class="heal" data-g="ihit" data-v="${x.id}" data-n="1" title="Вылечить">${ic('plus')}<span>Лечение</span></button></span><span class="gm-iac" title="КД">${ic('shield')}${esc(x.ac || '—')}</span>`}
           <button class="icon${x.hid ? ' on' : ''}" data-g="ihid" data-v="${x.id}" title="${x.hid ? 'Скрыт от игроков' : 'Виден игрокам'}">${x.hid ? RM_EYEOFF : ic('eye')}</button>
           <button class="icon" data-g="idel" data-v="${x.id}" title="Убрать">${ic('x')}</button></div>`;
       }).join('') : `<div class="gm-empty">${ic('hourglass')}<b>Бой не начат</b><span>Добавьте партию и существ. Порядок ходов увидят игроки, скрытых существ нет.</span></div>`}</div>`;
@@ -291,17 +325,20 @@ const GM = {
       case 'iparty': this.addParty(false); break;
       case 'iroll': this.addParty(true); break;
       case 'iadd': this.addMonster(); break;
-      case 'inext': if (I.list.length) { I.turn++; if (I.turn >= I.list.length) { I.turn = 0; I.round++; } this.initSave(); this.drawInit(); } break;
-      case 'iprev': if (I.list.length) { I.turn--; if (I.turn < 0) { I.turn = I.list.length - 1; I.round = Math.max(1, I.round - 1); } this.initSave(); this.drawInit(); } break;
-      case 'iclear': this.init = { list: [], round: 1, turn: 0 }; this.initSave(); this.drawInit(); this.drawHead(); break;
+      case 'inext': this.step(1); break;
+      case 'iprev': this.step(-1); break;
+      case 'iclear': this.init = { list: [], round: 1, turn: 0 }; this.amt = {}; this.initSave(); this.drawInit(); this.drawHead(); break;
       case 'ihid': { const x = item(); if (x) { x.hid = !x.hid; this.initSave(); this.drawInit(); } break; }
       case 'idel': { const i = I.list.findIndex(x => x.id === v); if (i >= 0) { I.list.splice(i, 1); if (I.turn > i || I.turn >= I.list.length) I.turn = Math.max(0, I.turn - 1); this.initSave(); this.drawInit(); this.drawHead(); } break; }
-      case 'ihp': { const x = item(); if (x) { x.hp = Math.max(0, (num(x.hp) || 0) + +b.dataset.n); this.initSave(); this.drawInit(); } break; }
+      case 'ihit': { const x = item(); if (x) this.hit(x, +b.dataset.n); break; }
+      case 'ikind': { const x = item(); if (x) this.kindMenu(b, x); break; }
+      case 'akind': this.addKind = v; $$('#gm .gm-kseg button').forEach(k => k.classList.toggle('on', k === b)); break;
     }
   },
   input(e) {
     const el = e.target, a = el.dataset.g;
     if (a === 'dc') { this.passDc = el.value; this.drawParty(); }
+    else if (a === 'iamt') { this.amt[el.dataset.v] = el.value; }
     else if (a === 'label') { this.label = el.value; }
     else if (a === 'modv') { this.mod = num(el.value) || 0; const x = $('#gm .gm-expr'); if (x) x.textContent = this.expr() || 'выберите кости'; }
     else if (a === 'notes') { clearTimeout(this._nt); this._nt = setTimeout(() => Store.save('pg.gmNotes', el.value), 400); }
@@ -310,6 +347,6 @@ const GM = {
     const el = e.target, a = el.dataset.g, x = this.init.list.find(y => y.id === el.dataset.v);
     if (a === 'hide') { this.hide = el.checked; this.saveUi(); this.drawDice(); }
     else if (a === 'ini' && x) { x.ini = el.value === '' ? '' : num(el.value); this.sortInit(); this.initSave(); this.drawInit(); }
-    else if (a === 'ihpv' && x) { x.hp = el.value === '' ? null : num(el.value); this.initSave(); }
+    else if (a === 'ihpv' && x) { x.hp = el.value === '' ? null : Math.max(0, num(el.value) || 0); if (x.hp != null && x.hpmax == null) x.hpmax = x.hp; this.initSave(); this.drawInit(); }
   },
 };

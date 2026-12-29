@@ -183,9 +183,9 @@ function openTagManager(T = Tags) {
 function modal(draw, onClick, opt = {}) {
   const md = $('#modal');
   const redraw = () => { md.innerHTML = draw(); };
-  const close = () => { md.hidden = true; md.innerHTML = ''; md.onclick = md.onchange = md.onkeydown = null; document.removeEventListener('keydown', key); };
+  const close = () => { md.hidden = true; document.documentElement.classList.remove('m-open'); md.innerHTML = ''; md.onclick = md.onchange = md.onkeydown = null; document.removeEventListener('keydown', key); };
   const key = e => { if (e.key === 'Escape' && $('#pop').hidden) close(); };
-  md.hidden = false; redraw();
+  md.hidden = false; document.documentElement.classList.add('m-open'); redraw();   // m-open: лист под окном замирает (css/calm.css)
   md.onclick = e => { if (e.target === md) return close(); onClick(e, { redraw, close }); };
   md.onchange = e => opt.change?.(e, { redraw, close });
   md.onkeydown = e => { if (e.key === 'Enter') opt.enter?.(e, { redraw, close }); };

@@ -12,7 +12,14 @@
 @keyframes upd-rot{to{transform:rotate(360deg)}}
 
 /* окно настроек */
-.setbox{width:min(440px,100%)}
+.setbox{width:min(440px,100%);overflow:auto}
+.setbox .mh{position:sticky;top:0;z-index:1;background:var(--panel)}
+.st-sec+.st-sec{border-top:1px solid var(--line)}
+.st-sw{font-size:14px;color:var(--hi);position:relative}
+.st-sw:focus-within:has(:focus-visible){border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.st-spd{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:0 0 0 12px;font-size:14px;color:var(--hi)}
+.st-spd.off{opacity:.45}
+.st-spd .seg button{padding:4px 11px;font-size:12.5px}
 .st-open{padding:6px 9px}
 .st-sec{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
 .st-sec h4{margin:0;font:var(--h-w) 13px var(--head);color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
@@ -20,7 +27,7 @@
 .st-ver span{color:var(--dim)}
 .st-ver b{font-size:18px;color:var(--hi);font-variant-numeric:tabular-nums}
 .st-ver .st-where{margin-left:auto;font-size:12.5px}
-.st-hint{margin:0}
+.setbox .st-hint{margin:0}
 .st-status:empty{display:none}
 .st-line{margin:0;display:flex;align-items:center;gap:8px}
 .st-line.ok{color:#5fd39a}

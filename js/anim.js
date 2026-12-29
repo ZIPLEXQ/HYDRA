@@ -3,7 +3,17 @@
 'use strict';
 
 const Anim = {
-  reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  _sys: matchMedia('(prefers-reduced-motion: reduce)'),
+  /* переключатель «Анимации» в настройках: pg.anim, класс no-anim на <html> (стили — css/calm.css, до отрисовки ставит index.html) */
+  get on() { return !document.documentElement.classList.contains('no-anim'); },
+  set(on) { document.documentElement.classList.toggle('no-anim', !on); Store.save('pg.anim', !!on); },
+  get reduce() { return !this.on || this._sys.matches; },
+  /* скорость броска (настройка pg.diceSpd): [сколько крутится первый куб, на сколько дольше каждый следующий], мс */
+  SPD: { slow: [900, 110], fast: [380, 45], now: [0, 0] },
+  spd: (s => ['slow', 'fast', 'now'].includes(s) ? s : 'fast')(Store.load('pg.diceSpd', 'fast')),
+  setSpd(s) { if (this.SPD[s]) { this.spd = s; Store.save('pg.diceSpd', s); } },
+  get diceT() { return this.reduce ? this.SPD.now : this.SPD[this.spd]; },
+  get scroll() { return this.reduce ? 'auto' : 'smooth'; },
   _hp: null,
 
   /* вызывается из refresh(): сравниваем хиты с прошлым разом */
@@ -57,6 +67,12 @@ const Anim = {
       left: r.left + r.width * t + 'px', top: r.top - 14 - Math.random() * 22 + 'px',
       '--dx': (Math.random() * 36 - 18) + 'px', '--rot': (Math.random() * 14 - 7) + 'deg',
     });
+    // без анимаций цифра стоит на месте, поэтому ставим её на свободное: у подписи «Хиты» или слева от хитов в списке боя
+    if (!this.on) {
+      $$('.hp-float').forEach(x => x.remove());
+      const l = $('.lbl', box)?.getBoundingClientRect();
+      Object.assign(e.style, l ? { left: l.right + 26 + 'px', top: l.top + l.height / 2 - 14 + 'px' } : { left: r.left - 26 + 'px', top: r.top + r.height / 2 - 14 + 'px' });
+    }
     document.body.appendChild(e); setTimeout(() => e.remove(), 1300);
   },
 
@@ -72,10 +88,12 @@ const Anim = {
     tray.innerHTML = `<div class="dt-h">${esc(label)}</div>
       <div class="dt-dice">${shown.map((d, i) => `<span class="die d${[4, 6, 8, 10, 12, 20].includes(d.f) ? d.f : 'x'}" style="--i:${i}${d.col ? `;--acc:${d.col}` : ''}"><b>${d.r}</b><small>к${d.f}</small></span>`).join('')}${more > 0 ? `<span class="dt-more">+${more}</span>` : ''}</div>
       <div class="dt-sum">${mod ? `<span>${mod > 0 ? '+' : '−'}${Math.abs(mod)}</span>` : ''}<b>${total}</b>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
-    tray.classList.remove('on', 'rolling'); void tray.offsetWidth; tray.classList.add('on', 'rolling');
+    const [dur, gap] = this.diceT;
+    tray.style.setProperty('--dd', dur + 'ms'); tray.style.setProperty('--dg', gap + 'ms');
+    tray.classList.remove('on', 'rolling'); void tray.offsetWidth; tray.classList.add('on'); if (dur) tray.classList.add('rolling');
     const els = $$('.die', tray);
     // каждый куб крутится чуть дольше предыдущего и встаёт на результат
-    const t0 = performance.now(), dur = this.reduce ? 0 : 900, gap = this.reduce ? 0 : 110;
+    const t0 = performance.now();
     let last = 0;
     const tick = () => {
       const t = performance.now() - t0, flip = t - last > 70;
@@ -92,8 +110,8 @@ const Anim = {
       if (busy) cancelAnimationFrame(tray._raf), tray._raf = requestAnimationFrame(tick);
       else tray.classList.remove('rolling');
     };
-    cancelAnimationFrame(tray._raf); tray._raf = requestAnimationFrame(tick);
-    clearTimeout(tray._t); tray._t = setTimeout(() => tray.classList.remove('on'), 3600 + shown.length * gap);
+    cancelAnimationFrame(tray._raf); tick();
+    clearTimeout(tray._t); tray._t = setTimeout(() => tray.classList.remove('on'), 3000 + dur + shown.length * gap);
   },
 };
 

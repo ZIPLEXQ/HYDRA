@@ -43,7 +43,7 @@ function concHurt(c, dmg) {
   toast(`Концентрация на «${c.conc.name}»: спасбросок Телосложения, Сл ${Math.max(10, Math.floor(dmg / 2))}`);
 }
 
-const CONC_IC = '<svg class="conc-ic" viewBox="0 0 24 24"><circle class="c1" cx="12" cy="12" r="9.5"/><circle class="c2" cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.6"/></svg>';
+const CONC_IC = '<span class="conc-ic" aria-hidden="true"><svg class="c1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/></svg><svg class="c2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5"/></svg><svg class="c3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/></svg></span>';
 // полоса: где-то наверху вкладки
 function concBar(c, cls = '') {
   const k = c.conc; if (!k) return '';
