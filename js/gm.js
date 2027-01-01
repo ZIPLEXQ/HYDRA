@@ -76,7 +76,7 @@ const GM = {
         <div class="gm-main"></div>
         <aside class="gm-side">
           <div class="gm-card gm-dice"></div>
-          <div class="gm-card gm-hist"><div class="gm-ch"><b>${ic('scroll')}История событий</b><small>последние ${Room.log.length}</small>
+          <div class="gm-card gm-hist"><div class="gm-ch"><b>${ic('scroll')}История событий</b><small>последние ${Room.feed.length}</small>
             <button class="icon" data-g="clear" title="Очистить историю у всех">${ic('trash')}</button></div>
             <div class="gm-filt"></div><div class="gm-feed"></div></div>
         </aside>
@@ -190,8 +190,8 @@ const GM = {
   },
   drawFeed() {
     const box = $('#gm .gm-feed'); if (!box) return;
-    const h = $('#gm .gm-hist small'); if (h) h.textContent = `последние ${Room.log.length}`;
-    const L = Room.log.filter(r => this.filter === 'all' || (this.filter === 'priv' ? r.priv : r.pid === this.filter)).slice().reverse();
+    const h = $('#gm .gm-hist small'); if (h) h.textContent = `последние ${Room.feed.length}`;
+    const L = Room.feed.filter(r => this.filter === 'all' || (this.filter === 'priv' ? r.priv : r.pid === this.filter)).slice().reverse();
     box.innerHTML = L.length ? L.map(r => {
       const m = Room.members.get(r.pid), me = r.pid === Room.you, img = m?.char?.img, t = new Date(r.at);
       const d20 = (r.dice || []).filter(x => x.f === 20), crit = d20.length === 1 && d20[0].r === 20, fail = d20.length === 1 && d20[0].r === 1;
@@ -199,10 +199,10 @@ const GM = {
       return `<div class="gm-ev${r.priv ? ' priv' : ''}${crit ? ' crit' : fail ? ' fail' : ''}" style="--pc:${me ? 'var(--orn)' : this.color(r.pid)}">
         <div class="gm-ev-h"><span class="gm-ev-av">${me ? GM_CROWN : img ? `<img src="${img}" alt="">` : ic('user')}</span><b>${esc(me ? 'Ведущий' : r.char || r.who)}</b>${r.priv ? `<span class="gm-pv" title="Скрытый бросок">${RM_EYEOFF}</span>` : ''}
           <time>${t.toLocaleDateString('ru', { day: 'numeric', month: 'short' })} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</time></div>
-        <div class="gm-ev-b"><div><div class="gm-ev-l">${esc(r.label)}</div>
+        <div class="gm-ev-b"><div><div class="gm-ev-l">${esc(r.label || r.text)}</div>
           <div class="gm-ev-f">${(r.dice || []).slice(0, 14).map(x => `<i class="${x.f === 20 && x.r === 20 ? 'c' : x.f === 20 && x.r === 1 ? 'f' : ''}" title="к${x.f}">${x.r}</i>`).join('')}${r.mod ? `<span>${r.mod > 0 ? '+' : '−'}${Math.abs(r.mod)}</span>` : ''}</div>
           ${r.note ? `<div class="gm-ev-n">${esc(r.note)}</div>` : ''}</div>
-          <span class="gm-ev-t" title="${esc(sum.join(' + ') + (r.mod ? (r.mod > 0 ? ' + ' : ' − ') + Math.abs(r.mod) : ''))}">${r.total}</span></div></div>`;
+          <span class="gm-ev-t" title="${esc(sum.join(' + ') + (r.mod ? (r.mod > 0 ? ' + ' : ' − ') + Math.abs(r.mod) : ''))}">${esc(r.total ?? '')}</span></div></div>`;
     }).join('') : `<div class="gm-empty sm">${ic('dice')}<span>${Room.log.length ? 'Нет бросков по этому фильтру' : 'Здесь появятся броски всех игроков'}</span></div>`;
   },
 

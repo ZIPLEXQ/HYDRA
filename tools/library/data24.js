@@ -111,13 +111,14 @@ for (const f of files('classes')) {
 const SCH = ['воплощение', 'преобразование', 'ограждение', 'вызов', 'очарование', 'иллюзия', 'некромантия', 'прорицание'];
 const DT = { 'огнём': 'огонь', 'холодом': 'холод', 'электричеством': 'электричество', 'кислотой': 'кислота', 'ядом': 'яд', 'звуком': 'звук', 'излучением': 'излучение', 'силового': 'силовое поле', 'психического': 'психический', 'некротического': 'некротический', 'дробящего': 'дробящий', 'колющего': 'колющий', 'рубящего': 'рубящий', 'огненного': 'огонь', 'кислотного': 'кислота', 'звукового': 'звук', 'ядовитого': 'яд' };
 const AB = { 'Силы': 'str', 'Ловкости': 'dex', 'Телосложения': 'con', 'Интеллекта': 'int', 'Мудрости': 'wis', 'Харизмы': 'cha' };
-const spells = [];
+const spells = [], FIX = { '15528-consecration.html': { name: 'Освящение', en: 'Consecration' } };   // у страницы нет заголовка
 for (const f of files('spells')) {
-  const c = card(read('spells', f)), { name, en } = title(c);
+  const c = card(read('spells', f)), { name, en } = { ...title(c), ...FIX[f] };
+  if (!name || name === 'Комментарии') continue;   // страница пришла без карточки
   const field = cls => { const r = c.match(new RegExp(`<li class='${cls}'>([\\s\\S]*?)</li>`)); return r ? strip(r[1]).replace(/^[^:]{0,30}:\s*/, '') : ''; };
   const head = strip((c.match(/<li class='school_level'>([\s\S]*?)<\/li>/) || [])[1] || '');
   const lvl = /заговор/i.test(head) ? 0 : +(head.match(/^(\d+)/) || [])[1] || 0;
-  const school = SCH.find(x => head.toLowerCase().includes(x)) || '';
+  const school = en === 'Flaming Sphere' ? 'вызов' : SCH.find(x => head.toLowerCase().includes(x)) || 'вызов';   // только эта школа названа на next.dnd.su иначе
   const timeRaw = field('cast_time'), dur = field('duration');
   const time = /бонусн/i.test(timeRaw) ? 'bonus' : /реакц/i.test(timeRaw) ? 'reaction' : /^действие/i.test(timeRaw) ? 'action'
     : /^1 минута/i.test(timeRaw) ? 'minute' : /^10 минут/i.test(timeRaw) ? '10min' : /^1 час/i.test(timeRaw) ? 'hour' : 'other';
@@ -127,7 +128,7 @@ for (const f of files('spells')) {
   const src = srcOf(c);
   const sp = {
     id: 'dndsu24-spell-' + f.replace('.html', ''), name, en, src: [SRC_SHORT[src] || src], lvl, school,
-    ritual: /ритуал/i.test(head + timeRaw), time, timeRaw, range: field('range'), comp: field('components'), dur,
+    ritual: /ритуал/i.test(head + timeRaw), time, timeRaw, range: field('range').replace(/\?$/, ''), comp: field('components'), dur,
     conc: /концентрац/i.test(dur), classes: field('class').toLowerCase().split(/,\s*/).filter(Boolean),
     subclasses: field('subclass').split(/,\s*(?![^()]*\))/).filter(Boolean), desc, higher,
     url: 'https://next.dnd.su/spells/' + f.replace('.html', '') + '/', ed: '2024',
@@ -146,6 +147,10 @@ for (const f of files('spells')) {
   if (Object.keys(auto).length) sp.auto = auto;
   spells.push(sp);
 }
+// чего нет на next.dnd.su: берём из SRD 5.2.1 (CC-BY-4.0), текст свой
+spells.push({ id: 'srd24-spell-stoneskin', name: 'Каменная кожа', en: 'Stoneskin', src: ['PH24'], lvl: 4, school: 'преобразование', ritual: false, time: 'action', timeRaw: 'Действие', range: 'Касание',
+  comp: 'В, C, М (алмазная пыль стоимостью 100+ зм, расходуемая заклинанием)', dur: 'Концентрация, вплоть до 1 часа', conc: true, classes: ['волшебник', 'друид', 'следопыт', 'чародей'], subclasses: [],
+  desc: 'Вы касаетесь согласного существа, и его кожа твердеет как камень. Пока заклинание действует, у цели сопротивление дробящему, колющему и рубящему урону.', higher: '', url: '', ed: '2024', id14: 'dndsu-spell-129' });
 spells.sort((a, b) => a.lvl - b.lvl || a.name.localeCompare(b.name, 'ru'));
 
 /* ---------------- черты ---------------- */
@@ -214,6 +219,7 @@ for (const f of files('weapons')) {
 
 /* ---------------- запись ---------------- */
 const data = { classes, spells, feats, backgrounds, species, weapons, mastery };
+require('./species.js').apply(data, m => rep.push(m));   // виды: свои тексты SRD, без повторов, числа для листа
 fs.writeFileSync(OUT, '// Сгенерировано из next.dnd.su (5e 2024). Не редактировать вручную: пересобирается скриптом tools/library/data24.js.\nwindow.LIB24 = ' + JSON.stringify(data) + ';\n');
 const cnt = a => a.reduce((o, x) => (o[x] = (o[x] || 0) + 1, o), {});
 const txt = [

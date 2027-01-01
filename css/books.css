@@ -1,0 +1,93 @@
+/* Окно черт и магические предметы в листе, место в шапке */
+/* с кнопкой «Стол» шапка шире: подписи прячем раньше, на узком экране сближаем кнопки */
+@media (max-width:1780px){.top>.saved{display:none}}
+@media (max-width:1500px){.top .bt{display:none}}
+@media (max-width:920px){.top{gap:6px}}
+/* на узком окне карточка закрывает список целиком: полоса прокрутки списка не должна торчать поверх неё */
+@media (max-width:900px){.ls-stage.det-on>.ls-scroll{visibility:hidden;overflow:hidden;padding:0}}
+/* длинное имя персонажа ужимается многоточием, а не выталкивает кнопки за край */
+.top>.charsel{flex:0 1 auto;min-width:92px;overflow:hidden}
+.top>.charsel b{min-width:0;flex:0 1 auto}
+.top>.charsel .av,.top>.charsel .i{flex:none}
+.top>:not(.charsel):not(.spacer){flex-shrink:0}
+.still .ls-row{animation:none}
+.lib-filters input#ft-q{flex:1 1 240px}
+.bk-fit{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.bk-fit .i{width:15px;height:15px;opacity:.25}
+.bk-fit.on{border-color:var(--orn2);color:var(--hi)}
+.bk-fit.on .i{opacity:1;color:var(--gem)}
+.bk-warn{margin:0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--man) 14%,transparent);color:color-mix(in srgb,var(--man) 70%,var(--text));font-size:12.5px;line-height:1.45}
+.ls-det-body b{color:var(--hi)}
+
+/* ---------- магические предметы в листе ---------- */
+.inv-att{margin-left:12px;padding:1px 9px;border:1px solid var(--line2);border-radius:20px;color:var(--dim);font:500 12px/1.5 var(--body);letter-spacing:0;text-transform:none;white-space:nowrap}
+.inv-att.over{border-color:var(--man);color:var(--man)}
+button.xdmg{height:auto;min-width:0;cursor:pointer;transition:opacity .15s,background .15s}
+button.xdmg:hover{background:color-mix(in srgb,var(--dc) 22%,transparent)}
+.xdmg.off{border-style:dashed;background:transparent;opacity:.62}
+button.xdmg.off:hover{opacity:1}
+.xd-row small{padding-right:4px;color:var(--dim);font-size:11.5px;white-space:nowrap}
+/* длинное название в «Бою» обрезается многоточием */
+.ca-nm>.nm-tx{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* окно «Применить»: заклинания предмета и цена в зарядах */
+.pop.mgp{width:360px;max-width:calc(100vw - 20px)}
+.mgp .pk-h small{display:block;margin-top:2px;font-weight:400}
+.mgp-r{display:flex;align-items:center;gap:10px;padding:4px 4px 4px 0}
+.mgp-r+.mgp-r{border-top:1px solid var(--line)}
+.mgp-s,.mgp-o{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:5px 8px;text-align:left;white-space:normal}
+.mgp-s{height:auto;border:0;border-radius:8px;background:transparent;box-shadow:none}
+.mgp-s:hover{background:var(--card)}
+.mgp-r b{font:600 13.5px/1.3 var(--head);color:var(--text)}
+.mgp-r small{color:var(--dim);font-size:12px;line-height:1.35}
+.mgp-r>span:last-child{flex:none;display:flex;gap:4px}
+.mgp-n{height:30px;min-width:34px;padding:0 10px;font-size:12.5px;white-space:nowrap}
+.mgp-n:hover:not(:disabled){border-color:var(--gem);color:var(--gem)}
+.mgp-n:disabled{opacity:.35}
+
+/* ---------- вид 2024: выбор рода, навыка, магии прямо в описании ---------- */
+.mbox.eo{width:min(960px,calc(100vw - 30px));height:min(740px,calc(100vh - 40px))}
+.eo-sum{margin:0 0 10px;color:var(--dim);font-size:13.5px;line-height:1.45}
+.eo-tr p+p{display:block;margin-top:6px}
+.eo-tr a,.eo-note a{color:var(--orn2)}
+.eo-ls{display:grid;gap:6px;margin:8px 0 4px}
+.eo-ls.sm{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.eo-l{display:grid;align-content:start;height:auto;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;text-align:left;white-space:normal;font-size:12.5px;line-height:1.45;color:var(--text)}
+.eo-l b{display:block;font:600 13.5px/1.3 var(--head)}
+.eo-l b small{color:var(--dim2);font:500 11px var(--body)}
+.eo-l p{color:var(--dim)}
+.eo-l:hover{border-color:var(--line2);background:var(--card)}
+.eo-l.on{border-color:var(--orn2);background:color-mix(in srgb,var(--orn2) 10%,transparent)}
+.eo-l.on b{color:var(--hi)}
+.eo-l.on p{color:var(--text)}
+.eo-cr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}
+.eo-cr i{margin-right:4px;color:var(--dim);font-style:normal;font-size:12px}
+.eo-c{height:28px;padding:0 11px;border-radius:14px;font-size:12.5px}
+.eo-c.on{border-color:var(--orn2);background:color-mix(in srgb,var(--orn2) 14%,transparent);color:var(--hi)}
+.eo-c:disabled{opacity:.4}
+.eo-cr select{max-width:100%}
+.eo-left{margin-right:auto;color:var(--dim);font-size:12.5px}
+/* постоянный эффект особенности и заклинание без ячейки */
+.ft-perm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.ft-perm .lbl{display:inline-flex;align-items:center;gap:5px}
+.ft-perm .lbl .i{width:13px;height:13px;color:var(--gem)}
+.ft-perm b{padding:2px 9px;border:1px solid color-mix(in srgb,var(--gem) 45%,var(--line2));border-radius:12px;font:500 12px/1.4 var(--body);color:var(--text)}
+.tag.sp-free{color:color-mix(in srgb,var(--gem) 75%,var(--text));border-color:color-mix(in srgb,var(--gem) 55%,var(--line2))}
+.tag.sp-free.off{color:var(--dim);border-color:var(--line2);opacity:.7}
+
+/* выбор внутри черты: характеристика, вид урона */
+.ft-pick{display:grid;gap:2px;margin:8px 0 2px}
+.ft-pick .eo-cr{margin:3px 0}
+.ft-pick p{margin:2px 0;color:var(--dim);font-size:12.5px;line-height:1.45}
+.ls-det .ft-pick{padding:8px 0 0;border-top:1px solid var(--line)}
+/* у черты прокручивается только текст: выбор и кнопка записи всегда на виду */
+#ft-side .ls-det-body{flex:1 1 auto;min-height:130px;overflow:auto;padding-right:6px}
+#ft-side .ls-det>:not(.ls-det-body){flex:none}
+
+/* кубик в углу не ложится на окна справочника: прячется, пока рядом с окном ему нет места */
+@media (max-width:1531px){body:has(#modal:not([hidden]) .mon-box) #dicebox{visibility:hidden}}
+@media (max-width:1391px){body:has(#modal:not([hidden]) .ls-box) #dicebox{visibility:hidden}}
+@media (max-width:1171px){body:has(#modal:not([hidden]) :is(.lib,.eo)) #dicebox{visibility:hidden}}
+
+/* общий поиск: отрывок текста переносится на вторую строку, а не обрезается краем окна */
+.gs-t :is(small,em){white-space:normal;overflow-wrap:anywhere}
+.gs-t em{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}

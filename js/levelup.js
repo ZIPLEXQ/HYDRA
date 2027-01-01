@@ -80,11 +80,11 @@ function openLevelUp() {
       const v = st.ch[p.ch.id], ok = chDone(p.ch);
       let what = '';
       if (p.ch.kind === 'sub') what = k.subclasses.find(s => s.id === v)?.name || '';
-      else if (p.ch.kind === 'asi') what = v?.feat?.trim() ? 'черта: ' + v.feat.trim() : Object.entries(v?.pts || {}).map(([a, n]) => `${ABILS.find(x => x.k === a).s} +${n}`).join(', ');
+      else if (p.ch.kind === 'asi') what = v?.feat?.trim() ? 'черта: ' + v.feat.trim() + lcFeatText(p.ch, v, st) : Object.entries(v?.pts || {}).map(([a, n]) => `${ABILS.find(x => x.k === a).s} +${n}`).join(', ');
       else if (p.ch.kind === 'exp') what = (v || []).map(s => SKILLS.find(x => x.k === s)?.n).join(', ');
       else if (p.ch.kind === 'spell') what = (v || []).map(id => LIB.spells.find(x => x.id === id)?.name).join(', ');
       else if (p.ch.kind === 'note') what = v || '';
-      else what = (v || []).join(', ');
+      else what = (v || []).join(', ') + lcFeatText(p.ch, v, st);
       return `<li><i class="lc-dot${ok ? ' ok' : ''}"></i><b>${esc(p.ch.title)}</b><small>${esc(what) || 'не выбрано'}</small></li>`;
     });
     return `<div class="lu-ph"><small>Итог</small><h3>Уровень ${nl}</h3></div>
@@ -159,7 +159,8 @@ function levelUpApply(nl, st, gain, k, sb, chs = []) {
     if (pk && pk.n) c.slots.forEach((s, i) => { s.max = i + 1 === pk.lvl ? pk.n : 0; s.used = Math.min(s.used || 0, s.max); });
     n += lcApply(c, k, chs, st, nl);
   }
-  App._undo.msg = `Уровень ${nl}: +${gain} к максимуму хитов${n ? ` · новых умений ${n}` : ''}`;
+  const sp = typeof edSpeciesUp === 'function' ? edSpeciesUp(c, nl) : [];   // заклинания вида 2024 на 3-м и 5-м уровнях
+  App._undo.msg = `Уровень ${nl}: +${gain} к максимуму хитов${n ? ` · новых умений ${n}` : ''}${sp.length ? ` · заклинание вида: ${sp.join(', ')}` : ''}`;
   App.touch(); App.render();
   Anim.levelUp(nl, gain);
 }

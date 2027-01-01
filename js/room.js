@@ -21,6 +21,7 @@ const RM_DOOR = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const Room = {
   ws: null, st: 'off',          // off | wait | on
   you: '', role: 'player', members: new Map(), log: [],
+  get feed() { return this.log.filter(r => r.kind !== 'upd'); },   // без служебных правок карточек виртуального стола
   open: false, view: 'feed', priv: false, unread: 0,
   cfg: { mode: 'cloud', url: '', code: '', name: '', auto: false },
   _made: null,
@@ -110,22 +111,25 @@ const Room = {
     this.draw();
   },
   gmCode() { return this.cfg.code.includes('-'); },   // код ведущего: КОД-СЕКРЕТ
+  vt() { return typeof Vtt !== 'undefined' && Vtt.at(); },   // открыт виртуальный стол: он занимает весь экран, комнату рисовать незачем
   send(o) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(o)); },
   onMsg(o) {
+    if (o.t === 'v') { if (typeof Vtt !== 'undefined') Vtt.msg(o); return; }   // сообщения виртуального стола
     if (o.t === 'welcome') {
       this.st = 'on'; this._retry = 0; this.you = o.you; this.role = o.role;
       this.members = new Map(o.members.map(m => [m.pid, m])); this.log = o.log || []; this.table = o.table || null;
       this._snap = '';   // дошлём свежий снимок (портрет мог догрузиться после hello)
-      if (this.role === 'gm' && typeof GM !== 'undefined') { this.toggle(false); GM.enter(); }
+      if (this.role === 'gm' && typeof GM !== 'undefined' && !this.vt()) { this.toggle(false); GM.enter(); }
     } else if (o.t === 'member') this.members.set(o.m.pid, o.m);
     else if (o.t === 'gone') this.members.delete(o.pid);
     else if (o.t === 'roll') {
       this.log.push(o.r); if (this.log.length > 300) this.log.shift();
-      if (o.r.pid !== this.you && this.role !== 'gm') { if (!this.open || this.view !== 'feed') this.unread++; this.pop(o.r); }
+      if (o.r.pid !== this.you && this.role !== 'gm' && !this.vt()) { if (!this.open || this.view !== 'feed') this.unread++; this.pop(o.r); }
     } else if (o.t === 'cleared') this.log = [];
     else if (o.t === 'table') this.table = o.table || null;
     else if (o.t === 'error') { this._err = o.msg; this.cfg.auto = false; Store.save('pg.room', this.cfg); }
     this.draw();
+    if (this.vt()) return Vtt.room(o);
     if (this.role === 'gm' && typeof GM !== 'undefined') GM.update(o.t);
   },
 
@@ -165,8 +169,9 @@ const Room = {
     if (j !== this._snap) { this._snap = j; this.send({ t: 'char', char: s }); }
   },
   sendRoll(label, dice, mod, total, note) {
+    if (this.vt() && VT.w) return VT.chat.roll(label, dice, mod, total, note);   // за виртуальным столом у бросков своя лента
     if (this.st !== 'on') return;
-    this.send({ t: 'roll', roll: { label: String(label || 'Бросок').slice(0, 120), dice: (dice || []).slice(0, 40).map(d => ({ f: d.f, r: d.r })), mod: mod || 0, total, note: String(note || '').slice(0, 200), char: this.role === 'gm' ? 'Ведущий' : App.cur.name || '', priv: this.priv } });
+    this.send({ t: 'roll', roll: { label: String(label || 'Бросок').slice(0, 120), dice: (dice || []).slice(0, 40).map(d => ({ f: d.f, r: d.r })), mod: mod || 0, total, note: String(note || '').slice(0, 200), char: this.as || (this.role === 'gm' ? 'Ведущий' : App.cur.name || ''), priv: this.priv } });
   },
 
   /* ---------- вид ---------- */
@@ -184,7 +189,7 @@ const Room = {
     b.title = this.st === 'on' ? `Комната: ${[...this.members.values()].filter(m => m.online).length} в сети` : this.st === 'wait' ? 'Комната: подключаюсь…' : 'Комната партии: броски и персонажи друзей';
   },
   draw() {
-    this.drawBtn();
+    this.drawBtn(); if (this.vt()) return Vtt.state();
     const d = $('#room'); if (!d || !this.open) return;
     const keep = $('.rm-feed', d), atBottom = !keep || keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40;
     d.innerHTML = `<div class="rm-h"><b>${ic('users')}Комната партии</b>
@@ -224,7 +229,7 @@ const Room = {
         <button class="ghost" data-rm="leave" title="Выйти из комнаты">${RM_DOOR}Выйти</button></div>`;
   },
   drawFeed() {
-    const L = this.log;
+    const L = this.feed;
     const row = r => {
       const m = this.members.get(r.pid), mine = r.pid === this.you, img = m?.char?.img;
       const t = new Date(r.at), tm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
@@ -232,10 +237,10 @@ const Room = {
       return `<div class="rm-roll${mine ? ' mine' : ''}${r.priv ? ' priv' : ''}${crit ? ' crit' : fail ? ' fail' : ''}">
         <span class="rm-av">${img ? `<img src="${img}" alt="">` : ic('user')}</span>
         <div class="rm-rb"><div class="rm-rh"><b>${esc(r.char || r.who)}</b>${r.priv ? `<span class="rm-pv" title="Видят только вы и ведущий">${RM_EYEOFF}</span>` : ''}<time>${tm}</time></div>
-          <div class="rm-rl">${esc(r.label)}</div>
+          <div class="rm-rl">${esc(r.label || r.text)}</div>
           <div class="rm-rd">${(r.dice || []).slice(0, 12).map(x => `<i class="${x.f === 20 && x.r === 20 ? 'c' : x.f === 20 && x.r === 1 ? 'f' : ''}" title="к${x.f}">${x.r}</i>`).join('')}${(r.dice || []).length > 12 ? '<i>…</i>' : ''}${r.mod ? `<span>${r.mod > 0 ? '+' : '−'}${Math.abs(r.mod)}</span>` : ''}</div>
           ${r.note ? `<div class="rm-rn">${esc(r.note)}</div>` : ''}</div>
-        <span class="rm-tot">${r.total}</span></div>`;
+        <span class="rm-tot">${esc(r.total ?? '')}</span></div>`;
     };
     return `<div class="rm-feed">${L.length ? L.map(row).join('') : `<div class="empty">Бросков пока нет. Бросьте что-нибудь в листе, и это увидят все.</div>`}</div>
       <label class="rm-privsw" title="Бросок увидят только вы и ведущий"><input type="checkbox" data-rm="priv"${this.priv ? ' checked' : ''}>${RM_EYEOFF}Скрытые броски (только ведущему)</label>`;
@@ -296,7 +301,7 @@ const Room = {
     if (this.open && this.view === 'feed') return;
     let box = $('#rm-pops'); if (!box) { box = document.createElement('div'); box.id = 'rm-pops'; document.body.appendChild(box); }
     const e = document.createElement('div'); e.className = 'rm-pop' + (r.priv ? ' priv' : '');
-    e.innerHTML = `<b>${esc(r.char || r.who)}</b><span>${esc(r.label)}</span><em>${r.total}</em>`;
+    e.innerHTML = `<b>${esc(r.char || r.who)}</b><span>${esc(r.label || r.text)}</span><em>${esc(r.total ?? '')}</em>`;
     e.onclick = () => { this.view = 'feed'; this.toggle(true); };
     box.appendChild(e); while (box.children.length > 3) box.firstChild.remove();
     setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 300); }, 4500);

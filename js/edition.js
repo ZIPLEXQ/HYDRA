@@ -119,13 +119,13 @@ function edAutoDis(c, k) {
 
 /* ---------- сотворение: правило бонусного действия (2014) и «одна ячейка за ход» (2024) ----------
    Не запрещает, только предупреждает. Вызывается до траты ячейки. */
-function edCastNote(c, s) {
+function edCastNote(c, s, free) {
   const t = c.turn, l = num(s.lvl) || 0, tm = s.time || 'action', r = t.round || 1;
   let note = '';
   if (is24(c)) {
     // реакция обычно в чужой ход — её не считаем
-    if (l > 0 && tm !== 'reaction' && t.slotR === r) note = ' · в 2024 за свой ход тратится только одна ячейка заклинаний';
-    if (l > 0 && tm !== 'reaction') t.slotR = r;
+    if (l > 0 && !free && tm !== 'reaction' && t.slotR === r) note = ' · в 2024 за свой ход тратится только одна ячейка заклинаний';
+    if (l > 0 && !free && tm !== 'reaction') t.slotR = r;
   } else {
     if (t.bonusSpR === r && tm === 'action' && l > 0) note = ' · после заклинания бонусным действием в этот ход — только заговор';
     if (tm === 'bonus') { if (t.spR === r && l > 0) note = ' · вы уже сотворили заклинание в этот ход: бонусным можно, только если то было заговором'; t.bonusSpR = r; }
@@ -140,6 +140,7 @@ const edHdRegain = (c, total) => is24(c) ? total : Math.max(1, Math.floor(total 
 // после отдыха: героическое вдохновение людям (2024), «одно использование на коротком» (Ярость, Второе дыхание 2024)
 function edRest(c, kind) {
   const out = [];
+  if (kind === 'long') { const fr = c.spells.filter(s => num(s.free?.used)); fr.forEach(s => s.free.used = 0); if (fr.length) out.push('заклинания без ячеек'); }
   if (kind === 'short') c.features.forEach(f => { if (f.short1 && f.reset === 'long' && (f.used || 0) > 0) { f.used--; out.push(f.name + ' +1'); } });
   if (kind === 'long' && is24(c) && /^(человек|human)/i.test(String(c.race || '').trim()) && !c.inspiration) { c.inspiration = true; out.push('героическое вдохновение'); }
   return out;
@@ -200,11 +201,78 @@ function edMasteryPicker(anchor) {
 const edFeats = (cat, lvl = 20) => L24().feats.filter(f => f.cat === cat && (f.lvl || 0) <= lvl && f.group === 'Официальные');
 const edFeatByName = n => L24().feats.find(f => libLow(f.name) === libLow(n));
 
+/* ---------- черта 2024 в листе: прибавка к характеристике, сопротивление на выбор, постоянные числа ----------
+   У черты из библиотеки (tools/library/feats-num.js): F.up = { of, cap, n, save }, F.pick = { n, of }, F.perm = [изменения].
+   Выбор игрока: p = { up: ['dex'] или ['-'] (уже прибавил сам), res: ['огонь'] }.
+   У особенности в листе остаётся f.up = { ab: { dex: 1 }, save: 'con' }: удалили черту — прибавка ушла вместе с ней. */
+const ftUpOf = (c, F) => (F.up?.of || []).filter(a => F.up.save ? !c.saves[a] : (num(c.ab[a]) || 10) < F.up.cap);
+const ftStart = (c, F) => { const U = F?.up && !F.up.n ? ftUpOf(c, F) : []; return { up: U.length === 1 ? U : [], res: [] }; };
+const ftMiss = (c, F, p) => !F ? [] : [F.up && ftUpOf(c, F).length && (p?.up || []).length < (p?.up?.[0] === '-' ? 1 : F.up.n || 1) && 'характеристику', F.pick && (p?.res || []).length < F.pick.n && (F.pick.n > 1 ? 'виды урона' : 'вид урона')].filter(Boolean);
+function ftPick(F, p, v) {
+  const [k, x] = v.split('|'), a = p[k] || [], n = k === 'up' ? F.up.n || 1 : F.pick.n;
+  if (k === 'res') p.res = a.includes(x) ? a.filter(y => y !== x) : [...a, x].slice(-n);
+  else p.up = x === '-' ? (a[0] === '-' ? [] : ['-']) : n === 1 ? (a[0] === x ? [] : [x]) : a[0] === '-' || a.length >= n ? [x] : [...a, x];
+}
+// attr — чем пометить кнопку варианта в этом окне
+function ftChips(c, F, p, attr) {
+  const U = F?.up ? ftUpOf(c, F) : [], n = a => (p?.up || []).filter(y => y === a).length, chip = (v, on, t, tip = '') => `<button class="eo-c${on ? ' on' : ''}" ${attr(v)}${tip ? ` title="${tip}"` : ''}>${t}</button>`;
+  return (U.length ? `<div class="eo-cr"><i>${F.up.save ? '+1 и спасбросок' : F.up.n ? '+2 к одной или +1 к двум' : 'Прибавка +1'}</i>${U.map(a => chip('up|' + a, n(a), `${ABN[a].n} ${(num(c.ab[a]) || 10) + n(a)}`)).join('')}${chip('up|-', p?.up?.[0] === '-', 'Уже прибавлено', 'Характеристика в листе уже с прибавкой, менять её не нужно')}</div>` : '')
+    + (F?.pick ? `<div class="eo-cr"><i>Сопротивление урону${F.pick.n > 1 ? ', ' + F.pick.n + ' вида' : ''}</i>${F.pick.of.map(d => chip('res|' + d, (p?.res || []).includes(d), d)).join('')}</div>` : '');
+}
+// записать черту в особенности; → что изменилось в листе, словами
+function ftPut(c, F, p, o = {}) {
+  const up = (p?.up || []).filter(a => a !== '-'), ab = {}, save = F.up?.save && up[0] && !c.saves[up[0]] ? up[0] : '';
+  for (const a of up) if ((num(c.ab[a]) || 10) < F.up.cap) { c.ab[a] = (num(c.ab[a]) || 10) + 1; ab[a] = (ab[a] || 0) + 1; }
+  if (save) c.saves[save] = 1;
+  const perm = [...(F.perm || []), ...(F.pick ? p?.res || [] : []).map(v => ({ k: 'res', v }))].map(m => ({ ...m }));
+  const got = [...Object.entries(ab).map(([a, v]) => `${ABN[a].n} +${v}`), save && `владение спасброском: ${ABN[save].n}`].filter(Boolean);
+  c.features.push({ id: uid(), libId: F.id, name: F.name, lvl: 1, src: 'Черта', type: 'passive', max: '', used: 0, reset: 'long', ...o, desc: [o.pre, got.length && `Ваш выбор: ${got.join(', ')}.`, F.desc].filter(Boolean).join('\n\n'),
+    ...(got.length ? { up: { ab, ...(save ? { save } : {}) } } : {}), ...(perm.length ? { perm } : {}) });
+  delete c.features.at(-1).pre;
+  return [...got, ...perm.map(fxPermText)].join(', ');
+}
+// черту убирают из листа: вернуть характеристику и спасбросок
+function ftOff(c, f) {
+  if (!f?.up) return ''; const out = [];
+  for (const [a, v] of Object.entries(f.up.ab || {})) { c.ab[a] = (num(c.ab[a]) || 10) - v; out.push(`${ABN[a].n} снова ${c.ab[a]}`); }
+  if (f.up.save) { delete c.saves[f.up.save]; out.push(`спасбросок без владения: ${ABN[f.up.save].n}`); }
+  return out.join(', ');
+}
+
+/* ---------- вид (2024): род или вариант, навык, черта, характеристика заклинаний ----------
+   Данные: data/lib24.js, species (tools/library/species.js). Выбор хранится в c.origin24.spv = { line, ab, sk, feat, gave, abWas },
+   чтобы при смене вида снять ровно то, что он дал. */
+const SP_AB = ['int', 'wis', 'cha'];
+const spOpt = (x, k) => x.line?.opts.find(o => o.k === k);
+const spSpells = (x, v) => [...x.traits.flatMap(t => t.sp || []), ...(spOpt(x, v.line)?.sp || [])];
+const spMagic = x => x.ab === 1 || x.line?.ab === 1;   // характеристику заклинаний выбирает игрок
+// начало: прежний выбор этого же вида или самая подходящая характеристика
+function spInit(c, x, line) {
+  const v = c.origin24?.sp === x?.id && c.origin24.spv || {}, best = c.spells.length && SP_AB.includes(c.spellAb) ? c.spellAb : [...SP_AB].sort((a, b) => (num(c.ab[b]) || 0) - (num(c.ab[a]) || 0))[0];
+  return { line: line || v.line || '', spAb: v.ab || best, sk: [...(v.sk || [])], spFeat: v.feat || '' };
+}
+// навыки, которые ещё можно взять: уже известные из других источников не в счёт
+const spSkills = (c, x) => { const gave = c.origin24?.sp === x.id && c.origin24.spv?.gave || []; return (x.skill?.of || SKILLS.map(s => s.k)).map(k => ({ k, n: SKILLS.find(s => s.k === k).n, had: !!c.skills[k] && !gave.includes(k) })); };
+const spSkNeed = (c, x) => !x.skill || x.skill.opt ? 0 : Math.min(x.skill.n, spSkills(c, x).filter(s => !s.had).length);
+const spMiss = (c, x, st) => [x.line && !st.line && x.line.ask, st.sk.length < spSkNeed(c, x) && (x.skill.n > 1 ? 'навыки' : 'навык')].filter(Boolean);
+const spText = (t, x, st) => String(t || '').replace(/%dmg/g, spOpt(x, st.line)?.dmg || 'выберите ' + (x.line?.ask || ''));
+function spTrait(c, x, t, st) {
+  const L = t.line && x.line, o = L && spOpt(x, st.line), chip = (on, d, n, off) => `<button class="eo-c${on ? ' on' : ''}" ${d}${off ? ' disabled title="Этим навыком персонаж уже владеет"' : ''}>${esc(n)}</button>`;
+  let h = `<div class="eo-tr"><b>${esc(t.name)}.</b> ${libText(spText(t.desc, x, st))}`;
+  if (L) h += `<div class="eo-ls${L.opts.every(y => y.desc.length < 70) ? ' sm' : ''}">${L.opts.map(y => `<button class="eo-l${y === o ? ' on' : ''}" data-eo-line="${y.k}"><b>${esc(y.name)}${y.src ? ` <small>${esc(y.src)}</small>` : ''}</b>${y.desc ? libText(y.desc) : ''}</button>`).join('')}</div>`;
+  if ((L && L.ab) || (t.sp && x.ab === 1)) h += `<div class="eo-cr"><i>Магия от</i>${SP_AB.map(a => chip(st.spAb === a, `data-eo-spab="${a}"`, ABN[a].n)).join('')}</div>`;
+  if (t.sk) h += `<div class="eo-cr"><i>${x.skill.n > 1 ? 'Навыки, ' + x.skill.n : 'Навык'}${x.skill.opt ? ' или инструмент' : ''}</i>${spSkills(c, x).map(s => chip(st.sk.includes(s.k), `data-eo-sk="${s.k}"`, s.n, s.had)).join('')}</div>`;
+  if (t.feat) h += `<div class="eo-cr"><i>Черта</i><select data-eo-feat aria-label="Черта происхождения"><option value="">Выберу потом</option>${['Официальные', 'Сторонние книги'].map(g => `<optgroup label="${g}">${L24().feats.filter(f => f.cat === x.feat && f.group === g).map(f => `<option value="${f.id}"${st.spFeat === f.id ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>`;
+  if (t.cut || o?.cut) h += `<p class="eo-note">${o?.cut ? 'Заклинаний 3-го и 5-го уровня для этого рода' : 'Списка вариантов этой черты'} в библиотеке нет, смотрите в книге или на <a href="${x.url}" target="_blank" rel="noopener">next.dnd.su</a>.</p>`;
+  return h + '</div>';
+}
+
 /* ---------- вид и предыстория (2024) ---------- */
-function edOrigin(kind) {
+function edOrigin(kind, sel, line) {
   const c = App.cur, D = L24(), isBg = kind === 'bg', list = isBg ? D.backgrounds : D.species;
-  const st = { q: '', sel: (list.find(x => libLow(x.name) === libLow(isBg ? c.background : c.race)) || {}).id || '', ab: {}, mode: '21', feat: '' };
-  const cur = () => list.find(x => x.id === st.sel);
+  const st = { q: '', sel: sel || (list.find(x => libLow(x.name) === libLow(isBg ? c.background : c.race)) || (!isBg && list.find(x => x.id === c.origin24?.sp)) || {}).id || '', ab: {}, mode: '21', feat: '', sk: [] };
+  const cur = () => list.find(x => x.id === st.sel), oldRace = isBg ? [] : c.features.filter(f => f.src === 'Раса');
+  if (!isBg && cur()) Object.assign(st, spInit(c, cur(), line));
   const abBtns = x => {
     return `<div class="eo-ab"><div class="seg sm"><button class="${st.mode === '21' ? 'on' : ''}" data-eo-mode="21">+2 и +1</button><button class="${st.mode === '111' ? 'on' : ''}" data-eo-mode="111">+1 +1 +1</button></div>
       ${x.abilities.map(a => { const v = st.ab[a] || 0, sc = num(c.ab[a]) || 10; return `<button class="lc-ab${v ? ' on' : ''}" data-eo-ab="${a}"><span>${ABN[a].s}</span><b>${sc + v}</b>${v ? `<i>+${v}</i>` : ''}</button>`; }).join('')}
@@ -223,16 +291,21 @@ function edOrigin(kind) {
           ${x.tools ? `<p class="eo-row"><span>Инструменты</span>${esc(x.tools)}</p>` : ''}
           ${x.equipment ? `<p class="eo-row"><span>Снаряжение</span>${esc(x.equipment)}</p>` : ''}
           <div class="lu-txt">${libText(x.desc)}</div>`
-        : `<h3>${esc(x.name)} <small>${esc(x.en)}</small></h3>
-          <p class="eo-row"><span>Тип</span>${esc(x.type)}</p><p class="eo-row"><span>Размер</span>${esc(x.size)}</p><p class="eo-row"><span>Скорость</span>${x.speed} фт</p>
-          ${x.traits.map(t => `<div class="eo-tr"><b>${esc(t.name)}.</b> ${libText(t.desc)}</div>`).join('')}
-          <p class="eo-note">В 2024 вид не даёт прибавок к характеристикам: их даёт предыстория.</p>`) : '<p class="eo-note">Выберите слева.</p>'}</div></div>
-      <div class="lu-foot"><button data-x="1">Отмена</button><button class="primary" data-eo-ok="1"${!x || (isBg && !okAb()) ? ' disabled' : ''}>${ic('check')}Применить</button></div></div>`;
+        : `<h3>${esc(x.name)} <small>${esc(x.en)}</small></h3>${x.sum ? `<p class="eo-sum">${esc(x.sum)}</p>` : ''}
+          <p class="eo-row"><span>Тип</span>${esc(x.type)}</p><p class="eo-row"><span>Размер</span>${esc(x.size)}</p><p class="eo-row"><span>Скорость</span>${spOpt(x, st.line)?.speed || x.speed} фт</p>
+          ${x.traits.map(t => spTrait(c, x, t, st)).join('')}
+          <p class="eo-note">В 2024 вид не даёт прибавок к характеристикам: их даёт предыстория.</p>${oldRace.length ? `<p class="eo-note">В листе останутся особенности прежней расы: ${oldRace.map(f => esc(f.name)).join(', ')}. Если они больше не нужны, уберите их в «Особенностях».</p>` : ''}
+          <p class="eo-note">${x.lic === 'srd' ? 'По SRD 5.2.1, Wizards of the Coast, лицензия CC-BY-4.0, пересказ на русском.' : `${esc(x.src)}, <a href="${x.url}" target="_blank" rel="noopener">next.dnd.su</a>`}</p>`) : '<p class="eo-note">Выберите слева.</p>'}</div></div>
+      <div class="lu-foot">${!isBg && x && spMiss(c, x, st).length ? `<small class="eo-left">Осталось выбрать: ${spMiss(c, x, st).join(', ')}</small>` : ''}<button data-x="1">Отмена</button><button class="primary" data-eo-ok="1"${!x || (isBg ? !okAb() : spMiss(c, x, st).length) ? ' disabled' : ''}>${ic('check')}Применить</button></div></div>`;
   };
   const M = modal(body, (e, { close }) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.x) return close();
-    if (b.dataset.eo) { st.sel = b.dataset.eo; st.ab = {}; }
+    let top = false;
+    if (b.dataset.eo) { st.sel = b.dataset.eo; st.ab = {}; top = true; if (!isBg) Object.assign(st, spInit(c, cur())); }
+    else if (b.dataset.eoLine) st.line = b.dataset.eoLine;
+    else if (b.dataset.eoSpab) st.spAb = b.dataset.eoSpab;
+    else if (b.dataset.eoSk) { const k = b.dataset.eoSk, n = cur().skill.n; if (st.sk.includes(k)) st.sk = st.sk.filter(y => y !== k); else st.sk = [...st.sk, k].slice(-n); }
     else if (b.dataset.eoMode) { st.mode = b.dataset.eoMode; st.ab = {}; }
     else if (b.dataset.eoAb) {
       const a = b.dataset.eoAb, v = st.ab[a] || 0, vals = Object.values(st.ab);
@@ -241,8 +314,11 @@ function edOrigin(kind) {
     }
     else if (b.dataset.eoOk) { close(); edOriginApply(kind, cur(), st); return; }
     else return;
-    M.redraw();
-  });
+    rd(top);
+  }, { change: e => { if (e.target.dataset.eoFeat != null) st.spFeat = e.target.value; } });
+  // перерисовка не сбрасывает прокрутку: список остаётся на месте, описание — пока вид не сменили
+  function rd(top) { const y = ['.eo-list', '.eo-det'].map(s => $('#modal ' + s)?.scrollTop || 0); M.redraw(); $('#modal .eo-list').scrollTop = y[0]; $('#modal .eo-det').scrollTop = top ? 0 : y[1]; }
+  $('#modal .eo-it.on')?.scrollIntoView({ block: 'center' });
   $('#modal').oninput = e => { if (e.target.dataset.eoQ != null) { st.q = e.target.value; M.redraw(); const i = $('#modal [data-eo-q]'); i.focus(); i.setSelectionRange(st.q.length, st.q.length); } };
 }
 function edOriginApply(kind, x, st) {
@@ -257,20 +333,66 @@ function edOriginApply(kind, x, st) {
     for (const a in st.ab) c.ab[a] = (num(c.ab[a]) || 10) + st.ab[a];
     const sk = x.skills.filter(s => !c.skills[s]); sk.forEach(s => c.skills[s] = 1);
     const ft = L24().feats.find(f => f.id === x.featId) || edFeatByName(x.feat.replace(/\s*\(.*$/, ''));
-    n += add(`Черта: ${x.feat}`, ft ? ft.desc : 'Черта происхождения от предыстории.', x.id + '|feat', 'Предыстория');
+    if (!ft) n += add(`Черта: ${x.feat}`, 'Черта происхождения от предыстории.', x.id + '|feat', 'Предыстория');
+    else if (!c.features.some(f => f.libId === x.id + '|feat')) { ftPut(c, ft, null, { libId: x.id + '|feat', name: `Черта: ${x.feat}`, src: 'Предыстория' }); n++; }
     if (x.tools && !/выберите/i.test(x.tools)) { const t = x.tools.replace(/\.$/, ''); if (!c.profs.tools.includes(t)) c.profs.tools.push(t); }
     c.background = x.name;
     (c.origin24 ||= {}).bg = { id: x.id, ab: { ...st.ab }, sk };
     App._undo.msg = `Предыстория «${x.name}»: ${Object.entries(st.ab).map(([a, v]) => `${ABN[a].s} +${v}`).join(', ')}${sk.length ? ', навыки: ' + sk.map(s => SKILLS.find(y => y.k === s).n).join(', ') : ''}${n ? ', черта' : ''}`;
   } else {
-    const old = c.origin24?.sp;
-    if (old) c.features = c.features.filter(f => !f.libId?.startsWith(old + '|'));
-    x.traits.forEach(t => { n += add(t.name, t.desc, x.id + '|' + t.name, 'Вид'); });
-    c.race = x.name; if (x.speed) c.speed = x.speed;
-    (c.origin24 ||= {}).sp = x.id;
-    App._undo.msg = `Вид «${x.name}»: особенностей ${n}, скорость ${x.speed} фт`;
+    App._undo.msg = edSpeciesApply(c, x, st);
   }
   App.touch(); App.render();
+}
+
+// снять прежний вид: его особенности, заклинания, навыки
+function edSpeciesOff(c) {
+  const id = c.origin24?.sp, v = c.origin24?.spv || {}; if (!id) return;
+  c.features = c.features.filter(f => !f.libId?.startsWith(id + '|'));
+  c.spells = c.spells.filter(s => s.sp24 !== id); c.spells.forEach(s => { if (s.free?.by === id) delete s.free; });
+  (v.gave || []).forEach(k => { if (c.skills[k] === 1) delete c.skills[k]; });
+  if (v.abWas && c.spellAb === v.ab) c.spellAb = v.abWas;
+  delete c.origin24.spv;
+}
+// заклинание вида: новое записывается в лист, к уже известному добавляются попытки без ячейки
+function edSpeciesSpell(c, sid, [, id, free]) {
+  const L = L24().spells.find(s => s.id === id); if (!L) return '';
+  const has = c.spells.find(s => s.libId === id || libLow(s.name) === libLow(L.name)), fr = free ? { n: free, used: 0, by: sid } : null;
+  if (has) { if (fr && !has.free) has.free = fr; return ''; }
+  c.spells.push({ ...libSpellToSheet(L), sp24: sid, ...(fr ? { free: fr } : {}) });
+  return L.name;
+}
+function edSpeciesApply(c, x, st) {
+  const lvl = App.R?.lvl || num(c.level) || 1, noMagic = !c.spells.length;
+  edSpeciesOff(c);
+  const o = spOpt(x, st.line), ab = spMagic(x) ? st.spAb : x.ab || '', gave = st.sk.filter(k => !c.skills[k]), feat = x.feat && L24().feats.find(f => f.id === st.spFeat);
+  gave.forEach(k => { c.skills[k] = 1; });
+  let n = 0;
+  for (const t of x.traits) {
+    if (t.line && o?.skip) continue;
+    const m = t.line && o ? { ...t, ...o, name: o.as || `${t.name}: ${o.name}`, perm: [...(t.perm || []), ...(o.perm || [])] } : t, d = [];
+    if (t.line && o) { d.push(o.desc || `Ваш выбор: ${o.name[0].toLowerCase()}${o.name.slice(1)}.`); if (!o.sp && !(o.as && !o.max)) d.push(t.desc); } else d.push(t.desc);
+    if (t.sk && st.sk.length) d.push(`Ваш выбор: ${st.sk.map(k => SKILLS.find(s => s.k === k).n).join(', ')}.`);
+    if (t.feat && feat) d.push(`Ваш выбор: «${feat.name}».`);
+    if (m.sp && ab) d.push(`Характеристика заклинаний: ${ABN[ab].n}.`);
+    const fill = v => String(v ?? '').replace(/%dmg/g, o?.dmg || ''), grow = m.max === 'pb' || m.rollL ? { ...(m.max === 'pb' ? { max: 'pb' } : {}), ...(m.rollL ? { roll: m.rollL } : {}) } : null;
+    c.features.push({ id: uid(), libId: x.id + '|' + t.name, name: m.name, lvl: m.lvl || 1, src: 'Вид', type: m.type || 'passive', max: m.max && m.max !== 'pb' ? m.max : '', used: 0, reset: m.reset || 'long', desc: d.filter(Boolean).map(fill).join('\n\n'), auto: 1,
+      ...(m.roll ? { roll: m.roll } : {}), ...(m.rollAdd ? { rollAdd: m.rollAdd } : {}), ...(m.rollFx ? { rollFx: m.rollFx } : {}), ...(grow ? { grow } : {}),
+      ...(m.fx ? { fx: { dur: m.fx.dur, mods: m.fx.mods.map(y => ({ id: uid(), ...y })) } } : {}), ...(m.perm?.length ? { perm: m.perm.map(y => ({ ...y, v: fill(y.v) })) } : {}) });
+    n++;
+  }
+  if (feat) ftPut(c, feat, null, { libId: x.id + '|feat' });
+  const v = { line: st.line, ab, sk: [...st.sk], feat: feat?.id || '', gave };
+  if (ab && noMagic && c.spellAb !== ab) { v.abWas = c.spellAb; c.spellAb = ab; }   // своих заклинаний ещё не было: Сл и атака считаются от магии вида
+  const sp = spSpells(x, v).filter(a => a[0] <= lvl).map(a => edSpeciesSpell(c, x.id, a)).filter(Boolean);
+  c.race = o?.race || x.name; c.speed = o?.speed || x.speed || c.speed;
+  Object.assign(c.origin24 ||= {}, { sp: x.id, spv: v });
+  return `Вид «${c.race}»: особенностей ${n}, скорость ${c.speed} фт${gave.length ? ', навык ' + gave.map(k => SKILLS.find(s => s.k === k).n).join(', ') : ''}${feat ? `, черта «${feat.name}»` : ''}${sp.length ? `, заклинания: ${sp.join(', ')}` : ''}`;
+}
+// повышение уровня: заклинания вида, которые приходят на 3-м и 5-м уровнях
+function edSpeciesUp(c, nl) {
+  const x = L24().species.find(s => s.id === c.origin24?.sp), v = c.origin24?.spv; if (!x || !v) return [];
+  return spSpells(x, v).filter(a => a[0] === nl).map(a => edSpeciesSpell(c, x.id, a)).filter(Boolean);
 }
 
 Object.assign(ACTS, {

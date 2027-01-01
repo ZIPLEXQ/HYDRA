@@ -13,7 +13,7 @@ body{
   --fs:13px;
 }
 /* Кузница — по умолчанию */
-body,body[data-theme="forge"]{
+body,[data-theme="forge"]{
   --bg:#08080a; --panel:#111114; --card:#16161b; --field:#0c0c0f; --line:#212127; --line2:#2d2d35;
   --text:#f1efea; --dim:#8b8a94; --dim2:#5f5e68; --hi:#fff;
   --acc:#e2333d; --acc2:#ff5d63; --on-acc:#fff; --gem:#38d6ae; --orn:#bba27a; --orn2:#e5cf9f; --man:#f2b233;
@@ -21,7 +21,7 @@ body,body[data-theme="forge"]{
   --page:var(--bg);
 }
 /* Пергамент — песок, охра, коричневый */
-body[data-theme="sand"]{
+[data-theme="sand"]{
   --bg:#14100a; --panel:#201911; --card:#2a2117; --field:#110d08; --line:#3a2e20; --line2:#4f402e;
   --text:#f1e4c8; --dim:#a8967a; --dim2:#736450; --hi:#fff5df;
   --acc:#d9a441; --acc2:#f0c066; --on-acc:#1c1307; --gem:#9cc77f; --orn:#c99a5e; --orn2:#ecd2a0; --man:#ff9b5e;
@@ -29,12 +29,36 @@ body[data-theme="sand"]{
   --page:radial-gradient(1100px 600px at 50% -10%,#5a3c1c40,transparent 70%),#14100a;
 }
 /* Аркана — ночная синева, фиолетовая магия */
-body[data-theme="arcane"]{
+[data-theme="arcane"]{
   --bg:#09090f; --panel:#10101a; --card:#161624; --field:#0a0a12; --line:#212134; --line2:#2d2d46;
   --text:#ecebf6; --dim:#8c8aa8; --dim2:#5d5b78; --hi:#fff;
   --acc:#8b5cf6; --acc2:#a98bff; --on-acc:#fff; --gem:#4fd1e0; --orn:#a99ad8; --orn2:#d9d0ff; --man:#f2b233;
   --hp:#e0455c; --tmp:#4f8cff; --logo-f:#1c1238; --logo-l:#a98bff;
   --page:radial-gradient(1100px 600px at 50% -10%,#3a2a6a30,transparent 70%),#09090f;
+}
+/* Глубины — морская вода и латунь */
+[data-theme="deep"]{
+  --bg:#061114; --panel:#0b1b20; --card:#11262c; --field:#07151a; --line:#18343b; --line2:#24484f;
+  --text:#e6f0ee; --dim:#87a3a4; --dim2:#587476; --hi:#fff;
+  --acc:#d99a3d; --acc2:#f0b964; --on-acc:#1b1104; --gem:#5fd6c4; --orn:#b89b62; --orn2:#ead39f; --man:#f2b233;
+  --hp:#d9574b; --tmp:#5fa8ff; --logo-f:#0a2a30; --logo-l:#d99a3d;
+  --page:radial-gradient(1100px 600px at 50% -10%,#12545c40,transparent 70%),#061114;
+}
+/* Лунный сад — слива, роза и старое золото */
+[data-theme="moon"]{
+  --bg:#100a18; --panel:#1a1126; --card:#231833; --field:#0d0814; --line:#322347; --line2:#45325f;
+  --text:#f0e9f7; --dim:#a493b8; --dim2:#6f5f85; --hi:#fff;
+  --acc:#c24e80; --acc2:#ec85ae; --on-acc:#fff; --gem:#8fd3b6; --orn:#c9a86a; --orn2:#f2dca6; --man:#f2c25a;
+  --hp:#dc4a66; --tmp:#6f9dff; --logo-f:#2a1640; --logo-l:#ec85ae;
+  --page:radial-gradient(1100px 600px at 50% -10%,#6a2f7a34,transparent 70%),#100a18;
+}
+/* Дебри — хвоя, мох и лишайник */
+[data-theme="wild"]{
+  --bg:#090f0b; --panel:#101a13; --card:#17251b; --field:#0a120d; --line:#203326; --line2:#2f4836;
+  --text:#ecf1e4; --dim:#93a58f; --dim2:#62745f; --hi:#fff;
+  --acc:#8cbf6a; --acc2:#a9d98a; --on-acc:#0e1a08; --gem:#63d9b8; --orn:#aca36d; --orn2:#e4dcab; --man:#f2b233;
+  --hp:#cf5340; --tmp:#6aa5e6; --logo-f:#16301d; --logo-l:#a9d98a;
+  --page:radial-gradient(1100px 600px at 50% -10%,#2f6a3a34,transparent 70%),#090f0b;
 }
 
 /* ================= основа ================= */

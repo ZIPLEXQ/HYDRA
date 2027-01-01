@@ -75,7 +75,7 @@ function libSpells(pre = {}) {
       <div class="ls-det-tags">${s.conc ? '<span class="ls-chip k">Концентрация</span>' : ''}${s.ritual ? '<span class="ls-chip r">Ритуал</span>' : ''}<span class="ls-chip">${compFlags(s.comp).replace(/·/g, '')}</span></div>
       <div class="lib-params">${[['Время', s.timeRaw], ['Дистанция', s.range], ['Компоненты', s.comp], ['Длительность', s.dur], ['Классы', s.classes.join(', ')], ['Подклассы', s.subclasses.join(', ')]].filter(x => x[1]).map(([k, v]) => `<span><i>${k}:</i> ${esc(v)}</span>`).join('')}</div>
       <div class="ls-det-body">${libText(s.desc)}${s.higher ? `<p><b>${s.lvl ? 'На больших уровнях.' : 'Улучшение заговора.'}</b> ${esc(s.higher)}</p>` : ''}
-        <p class="lib-src">${esc(s.src.join(', '))} · <a href="${s.url}" target="_blank" rel="noopener">dnd.su</a></p></div>
+        <p class="lib-src">${esc(s.src.join(', '))}${s.url ? ` · <a href="${s.url}" target="_blank" rel="noopener">dnd.su</a>` : ''}</p></div>
       <button class="lib-apply ls-add" data-add="${s.id}">${ic(added ? 'check' : 'plus')} ${added ? 'Уже в листе, добавить ещё' : 'Добавить в лист'}</button>
     </div>`;
   };
@@ -96,7 +96,7 @@ function libSpells(pre = {}) {
         <div class="lib-scroll ls-scroll" id="lib-list">${list()}</div>
         <aside class="ls-side" id="ls-side">${detail()}</aside>
       </div>
-      <p class="mnote">dnd.su, редакция 2014. Нажмите на заклинание, чтобы прочитать и добавить. Урон и лечение подставляются в «Бросок», если их удалось однозначно прочитать из текста.</p>
+      <p class="mnote">dnd.su, ${typeof Ed !== 'undefined' && Ed.cur === '2024' ? 'редакция 2024. Заклинания без новой версии взяты из редакции 2014' : 'редакция 2014'}. Нажмите на заклинание, чтобы прочитать и добавить. Урон и лечение подставляются в «Бросок», если их удалось однозначно прочитать из текста.</p>
     </div>`;
   const relist = () => { const el = $('#lib-list'); if (el) el.innerHTML = list(); };
   const reside = () => { const el = $('#ls-side'); if (el) el.innerHTML = detail(); $('#ls-stage')?.classList.toggle('det-on', !!st.sel); };

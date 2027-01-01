@@ -101,7 +101,7 @@ body.gm-mode{padding-right:0!important}
 /* кубы ведущего */
 .gm-dice{flex:none;display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
 .gm-dice>*:not(.gm-ch){margin:0 12px}
-.gm-hide{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);cursor:pointer;padding:3px 10px;border-radius:999px;border:1px solid var(--line2)}
+.gm-hide{position:relative;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);cursor:pointer;padding:3px 10px;border-radius:999px;border:1px solid var(--line2)}
 .gm-hide input{position:absolute;opacity:0;pointer-events:none}
 .gm-hide.on{color:var(--man);border-color:color-mix(in srgb,var(--man) 50%,var(--line2))}
 .gm-hide .i{width:14px;height:14px}
@@ -161,7 +161,7 @@ body.gm-mode{padding-right:0!important}
 .gm [data-g=iprev] .i{transform:rotate(180deg)}
 .gm-addm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
 .gm-addm input{width:78px}.gm-addm input.grow{flex:1;min-width:160px;width:auto}
-.gm-tgl{display:flex;align-items:center;gap:5px;color:var(--dim);cursor:pointer;padding:5px 11px;border-radius:999px;border:1px solid var(--line2);font-size:12.5px}
+.gm-tgl{position:relative;display:flex;align-items:center;gap:5px;color:var(--dim);cursor:pointer;padding:5px 11px;border-radius:999px;border:1px solid var(--line2);font-size:12.5px}
 .gm-tgl input{position:absolute;opacity:0;pointer-events:none}
 .gm-tgl:has(input:checked){color:var(--man);border-color:color-mix(in srgb,var(--man) 50%,var(--line2))}
 .gm-tgl .i{width:14px;height:14px}

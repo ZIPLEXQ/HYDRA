@@ -23,7 +23,11 @@ Edit-Text 'sw.js' "const VERSION = '[^']*';" "const VERSION = '$Version';"
 Edit-Text 'index.html' '\?v=[\w.\-]+' "?v=$Version"
 Edit-Text 'desktop/package.json' '"version": "[^"]*"' "`"version`": `"$Version`"" 1
 
-# список файлов, которые сайт держит у себя для работы без интернета
+# список файлов, которые сайт держит у себя для работы без интернета.
+# Виртуальный стол, бестиарий, магические предметы и редактор мобов сюда не входят: они тяжёлые,
+# приходят при первом открытии и остаются в браузере после него
+$lazy = 'js/vtt/*', 'css/vtt.css', 'js/bestiary.js', 'css/bestiary.css', 'data/bestiary.js', 'data/mon-icons.js',
+  'js/magic.js', 'css/magic.css', 'data/magic.js', 'js/mobparse.js', 'js/mobedit.js', 'css/mobedit.css'
 $files = @('./', 'index.html', 'manifest.webmanifest')
 foreach ($d in 'css', 'js', 'data', 'fonts', 'icons', 'img') {
   if (Test-Path $d) {
@@ -32,6 +36,7 @@ foreach ($d in 'css', 'js', 'data', 'fonts', 'icons', 'img') {
     }
   }
 }
+$files = $files | Where-Object { $f = $_; -not ($lazy | Where-Object { $f -like $_ }) }
 $list = ($files | ForEach-Object { "'$_'" }) -join ', '
 Edit-Text 'sw.js' 'const ASSETS = \[[^\]]*\];' "const ASSETS = [$list];"
 

@@ -7,3 +7,4 @@ desktop/dist/
 cloud/.wrangler/
 cloud/.dev.vars
 .env*
+tools/room-log*.json

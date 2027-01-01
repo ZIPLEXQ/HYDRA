@@ -54,7 +54,7 @@ function heroHtml(c) {
       <div class="ids">
         <label><span>Класс</span>${fld('cls', c.cls, '', '—')}</label>
         <label><span>Подкласс</span>${fld('subclass', c.subclass, '', '—')}</label>
-        <label class="ed-lbl"><span>${is24(c) ? 'Вид' : 'Раса'}</span>${fld('race', c.race, '', '—')}${is24(c) ? '<button class="icon ed-pick" data-act="ed-origin" data-v="sp" title="Вид из библиотеки 2024">' + ic('book') + '</button>' : ''}</label>
+        <label class="ed-lbl"><span>${is24(c) ? 'Вид' : 'Раса'}</span>${fld('race', c.race, '', '—')}<button class="icon ed-pick" data-act="ed-origin" data-v="sp" title="Вид из библиотеки 2024: особенности и скорость">${ic('book')}</button></label>
         <label class="ed-lbl"><span>Предыстория</span>${fld('background', c.background, '', '—')}${is24(c) ? '<button class="icon ed-pick" data-act="ed-origin" data-v="bg" title="Предыстория 2024: прибавки к характеристикам, черта, навыки">' + ic('book') + '</button>' : ''}</label>
         <label><span>Мировоззрение</span><button class="al-btn${c.alignment ? '' : ' empty'}" data-act="align">${esc(c.alignment || 'Выбрать')}</button></label>
         <button class="lib-book" data-act="lib-class" title="Класс и подкласс из библиотеки dnd.su"${ptClass(c) ? ` style="--bc:${ptClass(c).col}"` : ''}><span class="bk" aria-hidden="true"><i class="bk-back"></i><i class="bk-pages"></i><i class="bk-glow"></i><i class="bk-pg p1"></i><i class="bk-pg p2"></i><i class="bk-pg p3"></i><i class="bk-cover"><b class="bk-band"></b>${ptClass(c) && typeof libIcon === 'function' ? libIcon(ptClass(c).k, 'bk-emb') : '<svg class="bk-emb" viewBox="0 0 24 24"><path d="M12 4l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.3l5-.7z"/></svg>'}<b class="bk-band b2"></b></i><i class="bk-spark s1"></i><i class="bk-spark s2"></i><i class="bk-spark s3"></i></span><small>Библиотека</small></button>
@@ -244,17 +244,20 @@ function multiPicker(anchor) {
   (e, p) => { const b = e.target.closest('[data-ma]'); if (!b) return; const v = b.dataset.ma; if (v === '') Reflect.deleteProperty(c, 'multi'); else c.multi = +v; App.touch(); p.close(); App.render(); });
 }
 // почему нельзя сотворить: ячеек этого круга (и выше) нет вовсе — или все потрачены
-const spellNoSlotText = (c, s) => { const l = num(s.lvl) || 0; return c.slots.slice(l - 1).some(x => num(x.max) > 0) ? `Ячейки ${l} круга и выше потрачены. Восстановятся после отдыха` : `У персонажа нет ячеек ${l} круга и выше. Задайте их кнопкой «Ячейки» во вкладке «Заклинания»`; };
-const spellNoSlot = (c, s) => { const l = num(s.lvl) || 0; return l > 0 && !c.slots.slice(l - 1).some(x => x.max - x.used > 0); };
+// заклинание вида: несколько раз без ячейки до долгого отдыха, s.free = { n: 1 | 'pb', used }
+const spFreeMax = s => !s.free ? 0 : s.free.n === 'pb' ? num(App.R?.val?.pb) || 2 : num(s.free.n) || 0;
+const spFreeLeft = s => Math.max(0, spFreeMax(s) - (num(s.free?.used) || 0));
+const spellNoSlotText = (c, s) => { const l = num(s.lvl) || 0; return (s.free ? 'Без ячейки можно будет после долгого отдыха. ' : '') + (c.slots.slice(l - 1).some(x => num(x.max) > 0) ? `Ячейки ${l} круга и выше потрачены. Восстановятся после отдыха` : `У персонажа нет ячеек ${l} круга и выше. Задайте их кнопкой «Ячейки» во вкладке «Заклинания»`); };
+const spellNoSlot = (c, s) => { const l = num(s.lvl) || 0; return l > 0 && !spFreeLeft(s) && !c.slots.slice(l - 1).some(x => x.max - x.used > 0); };
 
 /* что можно сделать за действие / бонусное / реакцию */
 function turnMenu(anchor, type) {
   const c = App.cur, R = App.R;
   const mine = [];
   if (type === 'action') c.attacks.filter(a => a.active !== false).forEach(a => mine.push(['atk', a.id, 'Атака: ' + (a.name || '…'), atkBlocked(c) ? 'действие потрачено' : `${sg(R.val['hit_' + a.id])} · ${R.val['dmg_' + a.id] || ''}${xdmgText(a)}`, atkBlocked(c)]));
-  c.spells.filter(s => s.prep !== false && (s.time || 'action') === type).forEach(s => mine.push(['spell', s.id, s.name || '…', s.lvl ? `${s.lvl} круг${spellNoSlot(c, s) ? ' · нет ячеек' : ''}` : 'заговор', spellNoSlot(c, s)]));
+  c.spells.filter(s => s.prep !== false && (s.time || 'action') === type).forEach(s => mine.push(['spell', s.id, s.name || '…', s.lvl ? `${s.lvl} круг${spellNoSlot(c, s) ? ' · нет ячеек' : spFreeLeft(s) ? ' · без ячейки' : ''}` : 'заговор', spellNoSlot(c, s)]));
   c.features.filter(f => f.type === type).forEach(f => { const max = num(f.max) || 0, left = max - (f.used || 0); mine.push(['feat', f.id, f.name || '…', max ? `осталось ${left} из ${max}` : 'способность', max && left <= 0]); });
-  c.items.filter(i => (i.fav || itemCh(i)) && i.act === type).forEach(i => itemCh(i) ? mine.push(['item', i.id, i.name || '…', `зарядов ${itemChLeft(i)} из ${num(i.mg.ch.max)}`, !itemChLeft(i)]) : mine.push(['item', i.id, i.name || '…', `осталось ${i.qty ?? 0}`, (num(i.qty) || 0) <= 0]));
+  c.items.filter(i => (i.fav || itemCh(i)) && i.act === type).forEach(i => itemCh(i) ? mine.push(['item', i.id, i.name || '…', `зарядов ${itemChLeft(i)} из ${num(i.mg.ch.max)}`, !itemChLeft(i)]) : mine.push(['item', i.id, i.name || '…', i.mg?.on && i.mg.free ? 'предмет не тратится' : `осталось ${i.qty ?? 0}`, (num(i.qty) || 0) <= 0]));
   const row = ([k, id, n, sub, off]) => `<button class="tm-opt" data-act="do" data-k="${k}" data-id="${esc(id)}" data-v="${type}"${off ? ' disabled' : ''}><b>${esc(n)}</b><small>${esc(sub)}</small></button>`;
   popover(anchor, 'pk turnm', () => `
     <div class="pk-h">${{ action: 'Действие', bonus: 'Бонусное действие', reaction: 'Реакция' }[type]}${c.turn[type] ? ' <span class="tag">потрачено</span>' : ''}</div>
@@ -433,7 +436,7 @@ function atkRow(c, a) {
       <label><span>Кость урона</span>${fld(p + 'dice', a.dice, 'sm', '1к8')}</label>
       <label class="chk"><input type="checkbox" data-k="${p}addMod" data-t="b"${a.addMod !== false ? ' checked' : ''}><span>+ модификатор к урону</span></label>
       <div class="wide xd-list"><span class="lbl">Доп. урон</span>
-        ${(a.extra || []).map(x => `<span class="xd-row" style="--dc:${DMG[x.type]?.col || '#c9c5bd'}">${fld(p + 'extra.' + x.id + '.dice', x.dice, 'sm xd-dice', '1к6')}${sel(p + 'extra.' + x.id + '.type', x.type, DMG_TYPES.map(([n]) => [n, n]))}<button class="icon" data-act="del-xdmg" data-v="${a.id}" data-n="${x.id}" title="Убрать">${ic('x')}</button></span>`).join('')}
+        ${(a.extra || []).map(x => `<span class="xd-row" style="--dc:${DMG[x.type]?.col || '#c9c5bd'}">${fld(p + 'extra.' + x.id + '.dice', x.dice, 'sm xd-dice', '1к6')}${sel(p + 'extra.' + x.id + '.type', x.type, DMG_TYPES.map(([n]) => [n, n]))}${xdmgWhen(x) ? `<small>${esc(xdmgWhen(x))}</small>` : ''}<button class="icon" data-act="del-xdmg" data-v="${a.id}" data-n="${x.id}" title="Убрать">${ic('x')}</button></span>`).join('')}
         <button class="ph-add" data-act="add-xdmg" data-v="${a.id}" title="Кость урона от магии, яда, способности…">${ic('plus')}Доп. урон</button>
       </div>
       <label class="wide"><span>Заметки</span>${fld(p + 'notes', a.notes, '', 'Свойства, эффекты')}</label>
@@ -492,7 +495,7 @@ function spellRow(c, s) {
       ${nameCell(p + 'name', s.id, s.name)}
       ${typeTag(s.time || 'action')}
       <span class="sp-meta">${[s.range, s.dur].filter(Boolean).map(esc).join(' · ')}</span>
-      ${spellLiveTag(App.cur, s) || (s.conc ? '<span class="tag">Конц.</span>' : '')}${s.ritual ? '<span class="tag">Ритуал</span>' : ''}${rollTag(c, s)}
+      ${spellLiveTag(App.cur, s) || (s.conc ? '<span class="tag">Конц.</span>' : '')}${s.ritual ? '<span class="tag">Ритуал</span>' : ''}${s.free ? `<span class="tag sp-free${spFreeLeft(s) ? '' : ' off'}" title="Столько раз до долгого отдыха можно сотворить без ячейки">Без ячейки ${spFreeLeft(s)}/${spFreeMax(s)}</span>` : ''}${rollTag(c, s)}
       <button class="use" data-act="cast" data-v="${s.id}"${spellNoSlot(c, s) ? ` data-noslot="1" title="${esc(spellNoSlotText(c, s))}"` : ''}>Сотворить</button>
       ${editBtn(s.id)}
     </div>
@@ -522,7 +525,7 @@ function invHtml(c) {
     <div class="coins">${COINS.map(([k, s, n]) => `<label class="coin" title="${s} — ${n}">${coinSvg(k)}${fld('coins.' + k, c.coins[k] || '', '', '0', 'n')}</label>`).join('')}<button class="coin-calc" data-act="coin-calc" title="Кошелёк: потратить, получить, разменять">${ic('scales')}</button></div>
     <div class="load"><span class="lbl">${ic('weight')} Вес</span><div class="bar"><i data-bar="load"></i></div><small><b data-out="load"></b> / </small><label class="carry" title="${esc(FORMULA.carry)}">${ovIn('carry', 'sm', 'num')}<span>фнт</span></label></div>
   </section>
-  <section class="blk">${H('Предметы', `<button class="ph-add" data-act="tagman">${ic('tag')}Теги</button><button class="ph-add" data-act="item-tpl" title="Оружие, доспехи, зелья, яды и снаряжение из «Книги игрока»">${ic('book')}Шаблоны</button><button class="ph-add" data-act="add-item">${ic('plus')}Предмет</button>`)}
+  <section class="blk">${H('Предметы' + itemAttune(c), `<button class="ph-add" data-act="tagman">${ic('tag')}Теги</button><button class="ph-add" data-act="item-tpl" title="Оружие, доспехи, зелья, яды и снаряжение из «Книги игрока»">${ic('book')}Шаблоны</button><button class="ph-add" data-act="add-item">${ic('plus')}Предмет</button>`)}
     ${used.size ? `<div class="tagf"><button class="tg-f${!TAGF ? ' on' : ''}" data-act="tagf" data-v="">Все</button>${[...used].sort((a, b) => a.localeCompare(b, 'ru')).map(t => `<button class="tg-f${TAGF === t ? ' on' : ''}" data-act="tagf" data-v="${esc(t)}">${Tags.icon(t)}${esc(t)}</button>`).join('')}</div>` : ''}
     ${list.length ? `<div class="inv-head"><span></span><span>Предмет</span><span>Теги</span><span>Кол-во</span><span>Вес</span><span></span></div>` : ''}
     <div class="rows">${list.map(i => itemRow(i)).join('') || empty(TAGF ? 'С этим тегом предметов нет.' : 'Инвентарь пуст. Звёздочка выносит предмет в «Бой», щит отмечает надетое.')}</div>
@@ -557,7 +560,7 @@ const FT_ACT = [['action', 'Действие'], ['bonus', 'Бонусное де
 const ftAllTags = c => [...new Set(c.features.flatMap(f => f.tags || []))].sort((a, b) => a.localeCompare(b, 'ru'));
 let FT_GROUP = Store.load('pg.ftg', 'src'); if (!FT_GROUPS.some(g => g[0] === FT_GROUP)) FT_GROUP = 'src';
 // уровень, на котором получена особенность: f.lvl, иначе из текста библиотеки «7-й уровень.»
-const ftLvl = f => num(f.lvl) || num((String(f.desc || '').match(/^(\d{1,2})-й уровень/) || [])[1]) || (['Раса', 'Предыстория'].includes(f.src) ? 1 : 0);
+const ftLvl = f => num(f.lvl) || num((String(f.desc || '').match(/^(\d{1,2})-й уровень/) || [])[1]) || (['Раса', 'Вид', 'Предыстория'].includes(f.src) ? 1 : 0);
 const ftSort = list => list.map((f, i) => [f, i]).sort((a, b) => (ftLvl(a[0]) || 99) - (ftLvl(b[0]) || 99) || a[1] - b[1]).map(x => x[0]);
 
 function featsHtml(c) {
@@ -568,7 +571,7 @@ function featsHtml(c) {
   else groups = FEAT_SRC.map(s => [s, c.features.filter(f => (FEAT_SRC.includes(f.src) ? f.src : 'Другое') === s)]);
   groups = groups.filter(x => x[1].length).map(([n, l, t]) => [n, ftSort(l), t]);
   const seg = `<span class="seg ft-seg" title="Группировать">${FT_GROUPS.map(([k, n]) => `<button class="${g === k ? 'on' : ''}" data-act="ft-group" data-v="${k}">${n}</button>`).join('')}</span>`;
-  return `<section class="blk">${H('Особенности и способности', `${seg}<button class="ph-add" data-act="add-feat">${ic('plus')}Особенность</button>`)}
+  return `<section class="blk">${H('Особенности и способности', `${seg}<button class="ph-add" data-act="lib-feats" title="Выбрать черту из справочника">${ic('book')}Черта</button><button class="ph-add" data-act="add-feat">${ic('plus')}Особенность</button>`)}
     ${groups.map(([s, list, tag]) => `<div class="ft-g"><div class="sp-lv-h">${tag ? FTags.chip(s) : s}<small>${list.length}</small></div><div class="rows">${list.map(f => featRow(f)).join('')}</div></div>`).join('') || empty('Классовые, расовые и пассивные особенности. Если у способности есть тип действия, она появится в подсказках хода.')}
   </section>`;
 }
@@ -576,7 +579,7 @@ function featRow(f) {
   const o = OPEN.has(f.id), p = `features.${f.id}.`, lock = !!f.libId && !f.unlock;
   const lockB = f.libId ? `<button class="icon ft-lock${lock ? ' on' : ''}" data-act="ft-lock" data-v="${f.id}" title="${lock ? 'Получено от класса — закрыто от правки. Нажмите, чтобы открыть' : 'Открыто для правки. Нажмите, чтобы закрыть'}">${ic(lock ? 'lock' : 'unlock')}</button>` : '';
   return `<div class="row ft${o ? ' open' : ''}${lock ? ' locked' : ''}">
-    <div class="ft-main">${ftLvl(f) ? `<span class="ft-lv" title="Получено на ${ftLvl(f)}-м уровне">${ftLvl(f)}</span>` : '<span class="ft-lv none" title="Уровень не указан"></span>'}${typeTag(f.type) || '<span class="tag">Пассивная</span>'}${lock ? nameOpen(f.id, f.name) : nameCell(p + 'name', f.id, f.name)}<span class="it-tags fttg">${(f.tags || []).map(t => FTags.chip(t)).join('')}<button class="icon tg-add" data-act="ft-tagpick" data-v="${f.id}" title="Теги">${ic('tag')}</button></span>${spellLiveTag(App.cur, f)}${rollChip(App.cur, f, 'feat-roll', f.id)}${usesPips(f)}${lockB}${lock ? '' : editBtn(f.id)}</div>
+    <div class="ft-main">${ftLvl(f) ? `<span class="ft-lv" title="Получено на ${ftLvl(f)}-м уровне">${ftLvl(f)}</span>` : '<span class="ft-lv none" title="Уровень не указан"></span>'}${typeTag(f.type) || '<span class="tag">Пассивная</span>'}${lock ? nameOpen(f.id, f.name) : nameCell(p + 'name', f.id, f.name)}<span class="it-tags fttg">${(f.tags || []).map(t => FTags.chip(t)).join('')}<button class="icon tg-add" data-act="ft-tagpick" data-v="${f.id}" title="Теги">${ic('tag')}</button></span>${f.perm?.length ? `<span class="rollt fx-on" title="Действует всегда: ${esc(f.perm.map(fxPermText).join(', '))}">${ic('sparkles')}</span>` : ''}${spellLiveTag(App.cur, f)}${rollChip(App.cur, f, 'feat-roll', f.id)}${usesPips(f)}${lockB}${lock ? '' : editBtn(f.id)}</div>
     ${o ? `<fieldset class="row-more"${lock ? ' disabled' : ''}>
       <label><span>Источник</span>${sel(p + 'src', FEAT_SRC.includes(f.src) ? f.src : 'Другое', FEAT_SRC.map(x => [x, x]))}</label>
       <label><span>Тип</span>${sel(p + 'type', f.type || 'passive', [['passive', 'Пассивная'], ['action', 'Действие'], ['bonus', 'Бонусное'], ['reaction', 'Реакция'], ['free', 'Свободное'], ['other', 'Другое']])}</label>
@@ -586,6 +589,7 @@ function featRow(f) {
       <label><span>Восстановление</span>${sel(p + 'reset', f.reset || 'long', [['short', 'Короткий отдых'], ['long', 'Долгий отдых'], ['none', 'Вручную']])}</label>
       ${rollFields(p, f)}
       ${fxFields(p, f)}
+      ${f.perm?.length ? `<div class="wide ft-perm"><span class="lbl">${ic('sparkles')} Действует всегда</span>${f.perm.map(m => `<b>${esc(fxPermText(m))}</b>`).join('')}${lock ? '' : `<button class="ph-add" data-act="ft-perm-off" data-v="${f.id}" title="Текст останется, числа листа перестанут меняться">Отключить</button>`}</div>` : ''}
       <label class="wide"><span>Описание</span>${area(p + 'desc', f.desc, 'Что делает')}</label>
       <button class="danger" data-act="del-feat" data-v="${f.id}">${ic('trash')}Удалить</button>
     </fieldset>` : ''}
@@ -854,6 +858,7 @@ const ACTS = {
   slot(b) { const s = App.cur.slots[+b.dataset.l], n = +b.dataset.n, left = s.max - s.used; s.used = s.max - (left === n ? n - 1 : n); },
   'add-atk'() { const a = { id: uid(), name: '', ab: 'str', prof: true, magic: '', dice: '1к6', type: '', range: '', addMod: true }; App.cur.attacks.push(a); OPEN.add(a.id); App.focusNew = `attacks.${a.id}.name`; },
   'add-xdmg'(b) { const a = App.cur.attacks.find(x => x.id === b.dataset.v); if (!a) return; (a.extra ||= []).push({ id: uid(), dice: '1к6', type: 'огонь' }); App.focusNew = `attacks.${a.id}.extra.${a.extra.at(-1).id}.dice`; },
+  'xdmg-sw'(b) { const x = App.cur.attacks.find(y => y.id === b.dataset.v)?.extra.find(y => y.id === b.dataset.n); if (!x) return 'keep'; if (x.off) delete x.off; else x.off = true; },
   'del-xdmg'(b) { const a = App.cur.attacks.find(x => x.id === b.dataset.v); if (a) a.extra = (a.extra || []).filter(x => x.id !== b.dataset.n); },
   rename(b) { EDIT.add(b.dataset.v); App.focusNew = ''; setTimeout(() => { const e = $(`[data-eid="${b.dataset.v}"]`); if (e) { e.focus(); e.select(); } }, 0); },
   'del-atk'(b) { App.snap('Атака удалена'); App.cur.attacks = App.cur.attacks.filter(x => x.id !== b.dataset.v); },
@@ -869,7 +874,7 @@ const ACTS = {
     if (k === 'feat' || k === 'spell') App.snap('');
     if (k === 'spell') { const r = castSpell(c, byId(c.spells, id)); if (r === false) { App._undo = null; return; } msg = r; }
     else if (k === 'feat') { const f = byId(c.features, id), max = num(f.max) || 0; if (max) f.used = Math.min(max, (f.used || 0) + 1); msg = f.name + (f.roll ? ': ' + rollApply(c, f) : '') + (f.fx?.mods?.length ? ' · ' + fxAdd(c, f.name, f.fx, false, f.id).replace(/^[^:]*: /, '') : ''); }
-    else if (k === 'item') { const i = byId(c.items, id); if (itemCh(i)) { App.snap(''); i.mg.ch.used = (num(i.mg.ch.used) || 0) + 1; msg = `${i.name}, зарядов осталось ${itemChLeft(i)}`; } else { i.qty = Math.max(0, (num(i.qty) || 0) - 1); msg = `${i.name}, осталось ${i.qty}`; } }
+    else if (k === 'item') { const i = byId(c.items, id); const pot = i.cat === 'potion'; if (!pot && itemAsk(i)) { itemMenu($(`[data-act="turn-menu"][data-v="${type}"]`) || b, i); return 'keep'; } App.snap(''); msg = pot ? itemDrink(c, i) : itemApply(c, i); }
     else if (k === 'atk' && atkBlocked(c)) { closePop(); toast(ATK_NO); return 'keep'; }
     else if (k === 'atk') { msg = 'Атака: ' + (byId(c.attacks, id)?.name || ''); if (type === 'action') { const n = atkSpend(c); if (n) msg += ' · ' + n; } }
     else msg = id;
@@ -895,8 +900,8 @@ const ACTS = {
   'roll-dmg'(b) {
     const a = byId(App.cur.attacks, b.dataset.v), main = App.R.val['dmg_' + a.id] || '';
     const crit = App.cur.turn.crit === a.id; if (crit) { App.cur.turn.crit = ''; App.touch(); }
-    const dbl = t => crit ? String(t).replace(/(d*)([кkdд])(d+)/gi, (m, n, k, f) => (2 * (+n || 1)) + 'к' + f) : t;   // крит: кости вдвое, модификатор один раз
-    const ex = (a.extra || []).filter(x => x.dice), r = rollDice(dbl(main)), xs = ex.map(x => ({ x, r: rollDice(dbl(x.dice)) }));
+    const dbl = t => crit ? String(t).replace(/(\d*)([кkdд])(\d+)/gi, (m, n, k, f) => (2 * (+n || 1)) + 'к' + f) : t;   // крит: кости вдвое, модификатор один раз
+    const ex = xdmgOn(a), r = rollDice(dbl(main)), xs = ex.map(x => ({ x, r: rollDice(dbl(x.dice)) }));
     const total = r.total + xs.reduce((s, y) => s + y.r.total, 0);
     Anim.dice(`${a.name}: урон`, [...r.dice, ...xs.flatMap(y => y.r.dice.map(d => ({ ...d, col: DMG[y.x.type]?.col })))], r.mod, total, [a.type, ...xs.map(y => `${y.r.total} ${y.x.type}`)].filter(Boolean).join(' · '));
     return 'keep';
@@ -930,7 +935,7 @@ const ACTS = {
   tagf(b) { TAGF = b.dataset.v; },
   tagman() { openTagManager(); return 'keep'; },
   'add-feat'() { const f = { id: uid(), name: '', lvl: num(App.cur.level) || 1, src: 'Класс', type: 'passive', max: '', used: 0, reset: 'long', desc: '' }; OPEN.add(f.id); App.cur.features.push(f); App.focusNew = `features.${f.id}.name`; },
-  'del-feat'(b) { App.snap('Особенность удалена'); App.cur.features = App.cur.features.filter(x => x.id !== b.dataset.v); },
+  'del-feat'(b) { App.snap('Особенность удалена'); const c = App.cur, back = ftOff(c, byId(c.features, b.dataset.v)); c.features = c.features.filter(x => x.id !== b.dataset.v); if (back) App._undo.msg = 'Особенность удалена, ' + back; },
   'add-jr'() { const j = { id: uid(), date: new Date().toISOString().slice(0, 10), title: '', text: '' }; App.cur.journal.push(j); App.focusNew = `journal.${j.id}.title`; },
   'add-note'() { const n = { id: uid(), title: '', text: '' }; (App.cur.notes ||= []).unshift(n); App.focusNew = `notes.${n.id}.title`; },
   'del-note'(b) { App.snap('Заметка удалена'); App.cur.notes = (App.cur.notes || []).filter(x => x.id !== b.dataset.v); },
@@ -938,9 +943,10 @@ const ACTS = {
 };
 // сотворить: тратит ячейку (своего круга или выше) и действие нужного типа
 function castSpell(c, s) {
-  const l = num(s.lvl) || 0;
+  const l = num(s.lvl) || 0, free = l > 0 && spFreeLeft(s) > 0;
   let msg = s.name || 'Заклинание';
-  if (l > 0) {
+  if (free) { s.free.used = (num(s.free.used) || 0) + 1; msg += ', без ячейки' + (spFreeLeft(s) ? `, ещё так можно ${spFreeLeft(s)}` : ''); }
+  else if (l > 0) {
     const slot = c.slots.slice(l - 1).find(x => x.max - x.used > 0);
     if (!slot) { toast(spellNoSlotText(c, s)); return false; }
     slot.used++;
@@ -948,7 +954,7 @@ function castSpell(c, s) {
     msg += k > l ? `, ячейка ${k} круга (ячеек ${l} круга нет)` : `, ячейка ${k} круга`;
   }
   if (['action', 'bonus', 'reaction'].includes(s.time || 'action')) c.turn[s.time || 'action'] = true;
-  if (typeof edCastNote === 'function') msg += edCastNote(c, s);
+  if (typeof edCastNote === 'function') msg += edCastNote(c, s, free);
   if (s.roll) msg += ': ' + rollApply(c, s);
   if (s.conc) msg += concStart(c, s);
   c.effects = c.effects.filter(e => e.sid !== s.id);  // повторное сотворение — счёт заново
@@ -984,6 +990,7 @@ async function onClick(e) {
 /* особенности: группировка, замок, теги */
 Object.assign(ACTS, {
   'ft-group'(b) { FT_GROUP = b.dataset.v; Store.save('pg.ftg', FT_GROUP); },
+  'ft-perm-off'(b) { const f = byId(App.cur.features, b.dataset.v); if (!f) return 'keep'; App.snap(`«${f.name}» больше не меняет числа листа`); delete f.perm; },
   'ft-lock'(b) { const f = byId(App.cur.features, b.dataset.v); f.unlock = !f.unlock; if (!f.unlock) EDIT.delete(f.id); },
 });
 
@@ -1094,6 +1101,8 @@ function ftAutoTypes(c) {
   for (const f of c.features || []) {
     // заряды, выставленные здесь, растут с уровнем (Ци, Всплеск действий…)
     if (f.autoMax && f.autoL !== l) { const k = FT_KNOWN[f.name.trim()]; if (k?.max) { f.max = k.max(l, c); if (typeof k.r === 'function') f.reset = k.r(l); } f.autoL = l; }
+    // виды 2024: заряды по бонусу мастерства и кости по уровню, f.grow = { max: 'pb', roll: [[уровень, «1к10»], …] }
+    if (f.grow && f.grow.l !== l) { if (f.grow.max === 'pb') f.max = Math.ceil(l / 4) + 1; const r = f.grow.roll?.filter(x => x[0] <= l).at(-1); if (r) f.roll = r[1]; f.grow.l = l; }
     if (!f.libId || f.auto) continue;
     f.auto = 1;
     if (f.type && f.type !== 'passive') continue;

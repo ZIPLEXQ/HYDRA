@@ -36,7 +36,7 @@ const CONDITIONS = ['Ослеплён', 'Очарован', 'Оглох', 'Ис�
 const XP_TABLE = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
 const DIES = [6, 8, 10, 12];
 const ACT_TYPES = { action: 'Действие', bonus: 'Бонусное', reaction: 'Реакция', free: 'Свободное', passive: 'Пассивное', other: 'Другое' };
-const FEAT_SRC = ['Класс', 'Подкласс', 'Раса', 'Предыстория', 'Черта', 'Предмет', 'Другое'];
+const FEAT_SRC = ['Класс', 'Подкласс', 'Раса', 'Вид', 'Предыстория', 'Черта', 'Предмет', 'Другое'];
 const SPELL_LV = ['Заговоры', '1 круг', '2 круг', '3 круг', '4 круг', '5 круг', '6 круг', '7 круг', '8 круг', '9 круг'];
 // монеты: ключ, сокращение, название, цвета (блик, металл, тень), цена в медных. Электрум не используем.
 const COINS = [
@@ -91,8 +91,12 @@ const DMG_TYPES = [
 ];
 const DMG = Object.fromEntries(DMG_TYPES.map(([n, s, col]) => [n, { s, col }]));
 // дополнительные кости урона оружия (огонь, некротика и т.п.) — «+1к6 огонь»
-const xdmgHtml = a => (a.extra || []).filter(x => x.dice).map(x => `<span class="xdmg" style="--dc:${DMG[x.type]?.col || '#c9c5bd'}" title="Дополнительно: ${esc(x.dice)} ${esc(x.type || '')}">+${esc(x.dice)}<i>${esc(DMG[x.type]?.s || x.type || '')}</i></span>`).join('');
-const xdmgText = a => (a.extra || []).filter(x => x.dice).map(x => ` +${x.dice} ${DMG[x.type]?.s || x.type || ''}`).join('');
+// x.to — только по этим типам существ, x.sw — включается по желанию (пламя на клинке), x.off — сейчас выключено
+const xdmgWhen = x => x.to?.length ? 'по цели: ' + x.to.join(', ').toLowerCase() : x.sw || '';
+// какие кости войдут в урон; to — тип цели, если он известен (стол), тогда выключатель не важен
+const xdmgOn = (a, to) => (a.extra || []).filter(x => x.dice && (to && x.to?.length ? x.to.includes(to) : !x.off));
+const xdmgHtml = a => (a.extra || []).filter(x => x.dice).map(x => { const w = xdmgWhen(x), t = `${x.dice} ${x.type || ''}`; return `<${w ? `button type="button" data-act="xdmg-sw" data-v="${a.id}" data-n="${x.id}" aria-pressed="${!x.off}"` : 'span'} class="xdmg${x.off ? ' off' : ''}" style="--dc:${DMG[x.type]?.col || '#c9c5bd'}" title="${esc(w ? `${t}, ${w}. ${x.off ? 'Нажмите, чтобы добавить к урону' : 'Нажмите, чтобы убрать из урона'}` : 'Дополнительно: ' + t)}">+${esc(x.dice)}<i>${esc(DMG[x.type]?.s || x.type || '')}</i></${w ? 'button' : 'span'}>`; }).join('');
+const xdmgText = a => xdmgOn(a).map(x => ` +${x.dice} ${DMG[x.type]?.s || x.type || ''}`).join('');
 
 // эффекты на себя (виды, длительность, формулы) — в js/effects.js
 
@@ -144,7 +148,8 @@ function calc(c) {
   const auto = {}, val = {};
   const set = (k, a) => { auto[k] = a; const o = c.ov[k]; val[k] = (o != null && (typeof o === 'string' || !isNaN(o))) ? o : a; return val[k]; };
   const lvl = clamp(Math.floor(num(c.level)) || 1, 1, 20);
-  const pb = set('pb', Math.ceil(lvl / 4) + 1);
+  let pb = set('pb', Math.ceil(lvl / 4) + 1);
+  if (typeof fxPb === 'function') pb = val.pb = fxPb(c, pb, lvl);
   const abE = typeof fxAbil === 'function' ? fxAbil(c, lvl) : {};   // значения характеристик с эффектами
   for (const a of ABILS) set('mod_' + a.k, Math.floor(((abE[a.k] ?? (num(c.ab[a.k]) || 0)) - 10) / 2));
   for (const a of ABILS) set('save_' + a.k, val['mod_' + a.k] + (c.saves[a.k] ? pb : 0));

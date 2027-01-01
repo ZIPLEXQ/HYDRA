@@ -125,7 +125,7 @@ button.rm-pc:hover{border-color:var(--line2)}
 /* мой лист: что открыть */
 .rm-share{flex:1;min-height:0;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
 .rm-share>.ghost{align-self:flex-start;margin-top:6px}
-.rm-sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:var(--r2);background:var(--card);border:1px solid var(--line);cursor:pointer;font-size:13px}
+.rm-sw{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:var(--r2);background:var(--card);border:1px solid var(--line);cursor:pointer;font-size:13px}
 .rm-sw>span{display:flex;align-items:center;gap:9px;min-width:0}
 .rm-sw>span .i{color:var(--dim)}
 .rm-sw input{position:absolute;opacity:0;pointer-events:none}

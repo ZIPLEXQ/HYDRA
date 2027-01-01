@@ -80,7 +80,8 @@ const Anim = {
      dice: [{ f: граней, r: выпало, col? }], mod — прибавка, total — итог.
      Табличка снизу посередине; кубы крутятся на своём месте, цифры мелькают,
      потом по очереди встают на результат с толчком и вспышкой. */
-  dice(label, dice, mod, total, note) {
+  dice(label, dice, mod, total, note, out) {
+    if (this.alt?.(label, dice, mod, total, note, out)) return;   // виртуальный стол рисует бросок по-своему
     let tray = $('#dice-tray');
     if (!tray) { tray = document.createElement('div'); tray.id = 'dice-tray'; document.body.appendChild(tray); tray.onclick = () => tray.classList.remove('on'); }
     $('#dice-stage')?.remove();

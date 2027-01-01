@@ -2,12 +2,15 @@
    c.effects = [{ id, name, mods: [{ id, k, v, t }], left: раунды | null, until: 'rest' | 'long' | '', conc }]
    Шаблон эффекта у заклинания или способности: x.fx = { mods, dur } (концентрация — от заклинания).
    Изменение: k — что меняет, v — значение или формула («+2», «СИЛ», «БМ», «1к4», «=10+ЛОВ+ТЕЛ», «×2»),
-   t — цель для подмены характеристики и преимущества/помехи. */
+   t — цель для подмены характеристики и преимущества/помехи.
+   Особенность, которая действует всегда (вид или черта: зрение, сопротивления, хиты): f.perm = [изменения], m.if: armor — только в доспехе.
+   Магический предмет хранит то же самое: i.fx — пока надет (у зелья — когда выпито), i.mg.fx — когда применили.
+   m.if — условие предмета: nobody (без доспеха), noarmor (без доспеха и щита). */
 'use strict';
 
 /* ---------- что можно менять ---------- */
 const FX_GROUPS = [
-  ['Общее', [['check', 'Все проверки'], ['save', 'Все спасброски'], ['atk', 'Все атаки'], ['dmg', 'Урон оружием'], ['ac', 'Класс защиты'], ['init', 'Инициатива'], ['hpmax', 'Максимум хитов'], ['speed', 'Скорость'], ['satk', 'Атака заклинанием'], ['sdc', 'Сложность заклинаний']]],
+  ['Общее', [['check', 'Все проверки'], ['save', 'Все спасброски'], ['atk', 'Все атаки'], ['dmg', 'Урон оружием'], ['ac', 'Класс защиты'], ['init', 'Инициатива'], ['hpmax', 'Максимум хитов'], ['speed', 'Скорость'], ['pb', 'Бонус мастерства'], ['satk', 'Атака заклинанием'], ['sdc', 'Сложность заклинаний']]],
   ['Броски', [['sub', 'Подмена характеристики'], ['adv', 'Преимущество'], ['dis', 'Помеха']]],
   ['Значения характеристик', ABILS.map(a => ['ab_' + a.k, a.n + ': значение'])],
   ['Проверки характеристик', ABILS.map(a => ['chk_' + a.k, 'Проверки: ' + a.n])],
@@ -31,7 +34,7 @@ const FX_TGT_GROUPS = [
 const FX_KINDS = FX_GROUPS.flatMap(g => g[1]);
 const FX_KIND = Object.fromEntries([...FX_KINDS, ...FX_TGT_GROUPS.flatMap(g => g[1]), ['note', 'Заметка']]);
 // короткие подписи для значков эффекта
-const FX_SHORT = { check: 'Проверки', save: 'Спасброски', atk: 'Атаки', dmg: 'Урон', ac: 'КД', init: 'Инициатива', hpmax: 'Макс. хиты', speed: 'Скорость', satk: 'Атака закл.', sdc: 'Сл закл.', pp: 'Пасс. Внимат.', pi: 'Пасс. Проницат.', pv: 'Пасс. Анализ', spell: 'Заклинания',
+const FX_SHORT = { check: 'Проверки', save: 'Спасброски', atk: 'Атаки', dmg: 'Урон', ac: 'КД', init: 'Инициатива', hpmax: 'Макс. хиты', speed: 'Скорость', pb: 'БМ', satk: 'Атака закл.', sdc: 'Сл закл.', pp: 'Пасс. Внимат.', pi: 'Пасс. Проницат.', pv: 'Пасс. Анализ', spell: 'Заклинания',
   ...Object.fromEntries(ABILS.flatMap(a => [['ab_' + a.k, a.s], ['chk_' + a.k, 'Проверки ' + a.s], ['sv_' + a.k, 'Спас. ' + a.s], ['atk_' + a.k, 'Атака ' + a.s], ['dmg_' + a.k, 'Урон ' + a.s]])),
   ...Object.fromEntries(SKILLS.map(s => ['sk_' + s.k, s.n])) };
 const FX_DUR = [['1', '1 раунд'], ['10', '1 минута'], ['100', '10 минут'], ['600', '1 час'], ['4800', '8 часов'], ['rest', 'До любого отдыха'], ['long', 'До долгого отдыха'], ['', 'Пока не уберу']];
@@ -44,9 +47,10 @@ const fxValid = m => { const T = fxType(m.k || ''); return !!m.k && (T === 'flag
 
 /* ---------- формулы: «+2», «СИЛ», «БМ+1», «УР/2», «1к4», «=10+ЛОВ+ТЕЛ», «×2» ---------- */
 const FX_TOK = { СИЛ: 'str', ЛОВ: 'dex', ЛВК: 'dex', ТЕЛ: 'con', ИНТ: 'int', МДР: 'wis', МУД: 'wis', ХАР: 'cha', STR: 'str', DEX: 'dex', CON: 'con', INT: 'int', WIS: 'wis', CHA: 'cha' };
-const FX_HELP = 'Число или формула: +2, −1, СИЛ, БМ, УР/2, 1к4, СИЛ+БМ.\nСИЛ ЛОВ ТЕЛ ИНТ МДР ХАР — модификаторы, БМ — бонус мастерства, УР — уровень, ЗАКЛ — мод. заклинаний, СКОР — скорость.\n«=» — не меньше формулы (КД =10+ЛОВ+ТЕЛ), «×2» — умножить.';
+const FX_HELP = 'Число или формула: +2, −1, СИЛ, БМ, УР/2, 1к4, СИЛ+БМ.\nСИЛ ЛОВ ТЕЛ ИНТ МДР ХАР — модификаторы, БМ — бонус мастерства, УР — уровень, ЗАКЛ — мод. заклинаний, СКОР — скорость, ЩИТ — бонус надетого щита.\n«=» — не меньше формулы (КД =10+ЛОВ+ТЕЛ), «×2» — умножить, «+2≤20» — прибавить, но не выше 20.';
 function fxCtx(c, val, lvl) {
-  const x = { БМ: num(val.pb) || 0, PB: num(val.pb) || 0, УР: lvl, LVL: lvl, ЗАКЛ: num(val['mod_' + c.spellAb]) || 0, СКОР: num(c.speed) || 0 };
+  const sh = (c.items || []).find(i => i.eq && i.cat === 'armor' && i.ar?.kind === 'shield');
+  const x = { БМ: num(val.pb) || 0, PB: num(val.pb) || 0, УР: lvl, LVL: lvl, ЗАКЛ: num(val['mod_' + c.spellAb]) || 0, СКОР: num(c.speed) || 0, ЩИТ: sh ? (num(sh.ar.ac) || 2) + ((sh.mg?.on && num(sh.mg.bonus)) || 0) : 0 };
   for (const [t, a] of Object.entries(FX_TOK)) x[t] = num(val['mod_' + a]) || 0;
   return x;
 }
@@ -54,7 +58,7 @@ function fxCtx(c, val, lvl) {
 function fxEval(v, ctx) {
   let s = String(v ?? '').trim().replace(/−/g, '-').replace(/,/g, '.');
   if (!s) return null;
-  let op = '+';
+  let op = '+', cap = null; s = s.replace(/\s*≤\s*(\d+)$/, (m, n) => { cap = +n; return ''; });
   if (s[0] === '=') { op = '='; s = s.slice(1); } else if (/^[x×*х]\s*\d/i.test(s)) { op = '×'; s = s.slice(1); }
   const toks = s.toUpperCase().match(/\d*[КKDД]\d+|\d+(?:\.\d+)?|[А-ЯЁA-Z]+|[-+*/()]/g) || [];
   if (toks.join('') !== s.toUpperCase().replace(/\s/g, '')) return null;
@@ -83,7 +87,7 @@ function fxEval(v, ctx) {
   };
   const r = expr();
   if (bad || i < toks.length || isNaN(r.n)) return null;
-  return { op, n: Math.trunc(r.n), dice: r.dice };
+  return { op, n: Math.trunc(r.n), dice: r.dice, ...(cap == null ? {} : { cap }) };
 }
 const fxDiceText = ds => ds.join('').replace(/^\+/, '+').replace(/-/g, '−');
 // как формула выглядит на этом персонаже: «+5», «+1к4», «≥ 16», «×2»
@@ -93,7 +97,7 @@ function fxPreview(c, v, ft) {
   if (r.op === '=') return '≥ ' + r.n;
   if (r.op === '×') return '×' + r.n;
   if (ft) return '= ' + r.n;
-  return [r.n || !r.dice.length ? sg(r.n) : '', fxDiceText(r.dice)].filter(Boolean).join('').replace(/^\+0(?=[+−])/, '');
+  return [r.n || !r.dice.length ? sg(r.n) : '', fxDiceText(r.dice)].filter(Boolean).join('').replace(/^\+0(?=[+−])/, '') + (r.cap ? ` до ${r.cap}` : '');
 }
 
 /* ---------- куда попадает изменение ---------- */
@@ -119,7 +123,17 @@ function fxOrigAb(c, key) {
   if (/^(hit|dmg)_/.test(key)) return c.attacks.find(a => a.id === key.slice(4))?.ab;
   return '';
 }
-const fxAllMods = c => (c.effects || []).flatMap(e => (e.mods || []).filter(fxValid).map(m => ({ ...m, e })));
+// надетые магические предметы меняют числа так же, как эффекты; зелье действует, только когда выпито
+const FX_IF = { nobody: 'без доспеха', noarmor: 'без доспеха и щита', armor: 'в доспехе' };
+const fxBody = c => (c.items || []).some(i => i.eq && i.cat === 'armor' && i.ar && i.ar.kind !== 'shield');
+function fxWorn(c) {
+  const L = (c.items || []).filter(i => i.eq), ar = L.filter(i => i.cat === 'armor' && i.ar), body = fxBody(c);
+  return L.filter(i => i.mg?.on && i.cat !== 'potion' && i.fx?.mods?.length).map(i => ({ name: i.name || 'Предмет', mods: i.fx.mods.filter(m => !m.if || !(body || (m.if === 'noarmor' && ar.length))) }));
+}
+const fxPerm = c => (c.features || []).filter(f => f.perm?.length).map(f => ({ name: f.name || 'Особенность', mods: f.perm.filter(m => m.if !== 'armor' || fxBody(c)) }));
+// игроку словами, а не формулой: «+УР*2» → «+2 за каждый уровень»
+const fxPermText = m => fxModText(m).replace(/\+УР(?:\*(\d+))?$/, (x, n) => `+${n || 1} за каждый уровень`).replace(/\+БМ$/, '+ бонус мастерства') + (m.if ? ' ' + FX_IF[m.if] : '');
+const fxAllMods = c => [...(c.effects || []), ...fxWorn(c), ...fxPerm(c)].flatMap(e => (e.mods || []).filter(fxValid).map(m => ({ ...m, e })));
 
 // значения характеристик: считаются раньше модификаторов
 function fxAbil(c, lvl) {
@@ -131,10 +145,18 @@ function fxAbil(c, lvl) {
   for (const a of ABILS) {
     const ms = mods.filter(m => m.k === 'ab_' + a.k); if (!ms.length) continue;
     let v = num(c.ab[a.k]) || 0, add = 0;
-    for (const m of ms) { const r = fxEval(m.v, ctx); if (!r) continue; if (r.op === '=') v = Math.max(v, r.n); else if (r.op === '×') v = Math.floor(v * r.n); else add += r.n; }
+    for (const m of ms) { const r = fxEval(m.v, ctx); if (!r) continue; if (r.op === '=') v = Math.max(v, r.n); else if (r.op === '×') v = Math.floor(v * r.n); else if (r.cap) v = Math.max(v, Math.min(r.cap, v + r.n)); else add += r.n; }
     out[a.k] = v + add;
   }
   return out;
+}
+
+// бонус мастерства от эффектов: тоже раньше остального, от него зависят навыки, спасброски и атаки
+function fxPb(c, pb, lvl) {
+  let v = pb; const ms = fxAllMods(c).filter(m => m.k === 'pb'); if (!ms.length) return pb;
+  const ctx = { ...fxCtx(c, { pb }, lvl) };
+  for (const m of ms) { const r = fxEval(m.v, ctx); if (r) v = r.op === '=' ? Math.max(v, r.n) : r.op === '×' ? Math.floor(v * r.n) : v + r.n; }
+  return v;
 }
 
 // всё остальное — поверх формул и ручных значений
@@ -206,12 +228,12 @@ function fxModText(m) {
   if (T === 'note') return m.v;
   if (T === 'sub') return `${tg} от ${ABN[m.v]?.s || m.v}`;
   if (T === 'adv') return `${m.k === 'adv' ? 'Преим.' : 'Помеха'}: ${tg}`;
-  if (T === 'ft') return /^=?\s*\d+$/.test(String(m.v).trim()) ? `${FX_KIND[m.k]} ${String(m.v).replace(/^=\s*/, '')} фт` : `${FX_KIND[m.k]}: ${m.v}`;
+  if (T === 'ft') return /^=?\s*\d+$/.test(String(m.v).trim()) ? `${FX_KIND[m.k]} ${String(m.v).replace(/^=\s*/, '')} фт` : /^=?\s*скор$/i.test(String(m.v).trim()) ? `${FX_KIND[m.k]} со скоростью ходьбы` : `${FX_KIND[m.k]}: ${m.v}`;
   if (T === 'flag') return FX_KIND[m.k];
   if (m.k === 'cond') return m.v;
   if (m.k === 'cimm') return `Иммун. к: ${m.v}`;
   if (T === 'dmgt') return `${{ res: 'Сопр.', imm: 'Иммун.', vul: 'Уязв.' }[m.k]} ${m.v}`;
-  return `${L} ${m.v}`;
+  return `${L} ${String(m.v).replace(/\s*≤\s*(\d+)$/, ' (до $1)')}`;
 }
 
 const FX_PRESETS = [
@@ -286,11 +308,12 @@ function fxChips(c) {
 }
 
 /* ---------- редактор эффекта у заклинания / способности ---------- */
-function fxFields(p, x) {
+// worn — предмет: действует, пока надет, срока нет; title — своё название раздела
+function fxFields(p, x, { worn, title } = {}) {
   const fx = x.fx || { mods: [], dur: '10' }, ms = fx.mods || [];
   return `<div class="wide fx-ed">
-    <div class="fx-h"><span class="lbl">${ic('sparkles')} Эффект на себя</span>
-      ${ms.length ? `<label class="fx-dur"><span>Длится</span>${sel(p + 'fx.dur', fx.dur ?? '10', FX_DUR)}</label>` : ''}
+    <div class="fx-h"><span class="lbl">${ic('sparkles')} ${title || 'Эффект на себя'}</span>
+      ${ms.length && !worn ? `<label class="fx-dur"><span>Длится</span>${sel(p + 'fx.dur', fx.dur ?? '10', FX_DUR)}</label>` : ''}
       <button class="ph-add" data-act="fx-mod-add" data-v="${p}" title="Бонусы, преимущество, подмена характеристики, скорости, зрение, состояния">${ic('plus')}Изменение</button></div>
     ${ms.length ? `<div class="fx-list">${ms.map(m => fxModRow(p, m)).join('')}</div>` : ''}
   </div>`;
@@ -308,7 +331,7 @@ function fxModRow(p, m) {
   else if (T === 'cond') body = sel(q + 'v', m.v || CONDITIONS[0], CONDITIONS.map(x => [x, x]));
   else if (T === 'dmgt') body = sel(q + 'v', m.v || 'огонь', (typeof DEF_DMG !== 'undefined' ? DEF_DMG : DMG_TYPES).map(x => [x[0], x[0]]));
   else if (T === 'note') body = fxIn(q + 'v', m.v, 'fx-note', 'Что даёт', 'Текст для подсказки, на числа не влияет');
-  return `<div class="fx-row${T === 'note' ? ' wide' : ''}" data-ty="${T}">${fxKindBtn(p, m, 'k')}${body}<button type="button" class="icon fx-x" data-act="fx-mod-del" data-v="${p}" data-n="${m.id}" title="Убрать изменение">${ic('x')}</button></div>`;
+  return `<div class="fx-row${T === 'note' ? ' wide' : ''}" data-ty="${T}">${fxKindBtn(p, m, 'k')}${body}${m.if ? `<span class="fx-w">${FX_IF[m.if] || ''}</span>` : ''}<button type="button" class="icon fx-x" data-act="fx-mod-del" data-v="${p}" data-n="${m.id}" title="Убрать изменение">${ic('x')}</button></div>`;
 }
 // значения по умолчанию при смене вида изменения
 function fxKindSet(m, k) {

@@ -39,7 +39,7 @@ function lvlChoices(c, k, sb, nl) {
   // 2024: стили боя — черты категории «Боевой стиль», варианты метамагии и т.п. — во вкладках класса (k.options)
   const e24 = c.edition === '2024';
   const kOpts = re => { const o = (k.options || []).find(x => re.test(x.name)); return o ? lcParseOpts(o.desc) : []; };
-  const featOpts = cat => (typeof edFeats === 'function' ? edFeats(cat, nl) : []).map(x => ({ name: x.name, desc: x.desc }));
+  const featOpts = cat => (typeof edFeats === 'function' ? edFeats(cat, nl) : []).map(x => ({ name: x.name, desc: x.desc, F: x }));   // F — черта библиотеки: прибавка и постоянные числа
   for (const [f, src] of feats) {
     const nm = f.name.trim();
     if (/^Боевой стиль/i.test(nm)) { handled.add(nm); container.add(nm); const o = lcParseOpts(f.desc); opt('style', 'Боевой стиль', nm, 1, o.length >= 3 ? o : featOpts('fighting_style')); }
@@ -79,6 +79,11 @@ function lvlChoices(c, k, sb, nl) {
 }
 
 /* ---------- вывод карточек выбора ---------- */
+// черта 2024, выбранная на этом шаге, и что в ней ещё выбирает игрок (ftChips в js/edition.js); st.ftp — выбор по шагам
+const lcFeat = (ch, v, c = App.cur) => typeof ftPut !== 'function' ? null : ch.kind === 'asi' ? (c.edition === '2024' && v?.feat?.trim() ? edFeatByName(v.feat.trim()) : null) : ch.kind === 'opt' && ch.n === 1 && v?.[0] ? ch.opts.find(o => o.name === v[0])?.F : null;
+const lcFeatP = (ch, F, st, c = App.cur) => { const A = st.ftp ||= {}; return A[ch.id]?.id === F.id ? A[ch.id] : (A[ch.id] = { id: F.id, ...ftStart(c, F) }); };
+const lcFeatRow = (ch, v, st, c) => { const F = lcFeat(ch, v, c); if (!F) return ''; const h = ftChips(c, F, lcFeatP(ch, F, st, c), x => `data-lc="${ch.id}" data-o="ftp:${x}"`), a = (F.perm || []).map(fxPermText).join(', '); return h || a ? `<div class="ft-pick">${h}${a ? `<p>В лист само попадёт: ${esc(a)}</p>` : ''}</div>` : ''; };
+const lcFeatText = (ch, v, st) => { const F = lcFeat(ch, v), p = F && st.ftp?.[ch.id]; return p?.id === F?.id ? [...(p?.up || []).filter(a => a !== '-').map(a => ABN[a].s + ' +1'), ...(p?.res || [])].map(x => ', ' + x).join('') : ''; };
 // full — в мастере повышения: полный текст выбранного (подкласс, варианты, заклинания, умение с выбором)
 const lcFull = (name, desc, extra = '') => `<div class="lc-full"><div class="lc-fh"><b>${esc(name)}</b>${extra}</div><div class="lu-txt">${libText(desc || '') || '<p>Описания нет.</p>'}</div></div>`;
 function lcHtml(ch, st, c, full = false) {
@@ -102,13 +107,13 @@ function lcHtml(ch, st, c, full = false) {
       <div class="lc-asi${a.feat.trim() ? ' off' : ''}">${ABILS.map(x => { const sc = num(c.ab[x.k]) || 10, p = a.pts[x.k] || 0; return `<button class="lc-ab${p ? ' on' : ''}" data-lc="asi" data-o="${x.k}"${(used >= 2 && !p) || sc + p >= 20 && !p ? ' disabled' : ''}><span>${x.s}</span><b>${sc + p}</b>${p ? `<i>+${p}</i>` : ''}</button>`; }).join('')}
         <button class="icon lc-rs" data-lc="asi" data-o="" title="Сбросить">${ic('refresh')}</button></div>
       <label class="lc-feat"><span>или черта</span><input data-lcin="asi" value="${esc(a.feat)}" placeholder="Название черты" autocomplete="off"${c.edition === '2024' && typeof edFeats === 'function' ? ' list="lc-f24"' : ''}></label>
-      ${c.edition === '2024' && typeof edFeats === 'function' ? `<datalist id="lc-f24">${edFeats('general', num(c.level) + 1).map(f => `<option value="${esc(f.name)}">${esc(f.req || '')}</option>`).join('')}</datalist>${(f => f ? `<p class="lc-d">${esc(f.desc.replace(/\n+/g, ' ').slice(0, 280))}…</p>` : '')(a.feat.trim() && edFeatByName(a.feat.trim()))}` : ''}</div>`;
+      ${c.edition === '2024' && typeof edFeats === 'function' ? `<datalist id="lc-f24">${edFeats('general', num(c.level) + 1).map(f => `<option value="${esc(f.name)}">${esc(f.req || '')}</option>`).join('')}</datalist>${(f => f ? `<p class="lc-d">${esc(f.desc.replace(/\n+/g, ' ').slice(0, 280))}…</p>` : '')(a.feat.trim() && edFeatByName(a.feat.trim()))}${lcFeatRow(ch, a, st, c)}` : ''}</div>`;
   }
   if (ch.kind === 'opt') {
     const sel = v || [], last = ch.opts.find(o => o.name === sel[sel.length - 1]);
     return `<div class="lc">${head(sel.length === ch.n, `${sel.length} из ${ch.n}`)}<div class="lc-opts">${ch.opts.map(o => { const on = sel.includes(o.name); return `<button class="lc-o${on ? ' on' : ''}" data-lc="${ch.id}" data-o="${esc(o.name)}"${!on && sel.length >= ch.n ? ' disabled' : ''} title="${esc(o.desc.slice(0, 320))}">${esc(o.name)}</button>`; }).join('')}</div>
       ${full ? (sel.map(n => ch.opts.find(o => o.name === n)).filter(Boolean).map(o => lcFull(o.name, o.desc)).join('') || '<p class="lc-d">Нажмите на вариант, чтобы выбрать его и прочитать полный текст.</p>')
-        : last ? `<p class="lc-d"><b>${esc(last.name)}.</b> ${esc(last.desc.slice(0, 280))}${last.desc.length > 280 ? '…' : ''}</p>` : ''}</div>`;
+        : last ? `<p class="lc-d"><b>${esc(last.name)}.</b> ${esc(last.desc.slice(0, 280))}${last.desc.length > 280 ? '…' : ''}</p>` : ''}${lcFeatRow(ch, sel, st, c)}</div>`;
   }
   if (ch.kind === 'exp') {
     const sel = v || [], prof = SKILLS.filter(s => (c.skills[s.k] || 0) === 1);
@@ -133,6 +138,7 @@ function lcHtml(ch, st, c, full = false) {
 function lcClick(b, st, chs, c) {
   const ch = chs.find(x => x.id === b.dataset.lc); if (!ch) return false;
   const o = b.dataset.o;
+  if (o.startsWith('ftp:')) { const F = lcFeat(ch, st.ch[ch.id], c); if (F) ftPick(F, lcFeatP(ch, F, st, c), o.slice(4)); return !!F; }
   if (ch.kind === 'sub') st.ch.sub = st.ch.sub === o ? '' : o;
   else if (ch.kind === 'asi') {
     const a = st.ch.asi ||= { pts: {}, feat: '' };
@@ -141,7 +147,7 @@ function lcClick(b, st, chs, c) {
   } else { const sel = st.ch[ch.id] ||= []; const i = sel.indexOf(o); i >= 0 ? sel.splice(i, 1) : sel.length < ch.n && sel.push(o); }
   return true;
 }
-const lcLeft = (chs, st) => chs.filter(ch => { const v = st.ch[ch.id]; if (ch.kind === 'sub') return !v; if (ch.kind === 'asi') return !v || (Object.values(v.pts).reduce((x, y) => x + y, 0) < 2 && !v.feat.trim()); if (ch.kind === 'note') return !(v || '').trim(); return (v || []).length < ch.n; }).length;
+const lcLeft = (chs, st) => chs.filter(ch => { const v = st.ch[ch.id], F = lcFeat(ch, v); if (F && ftMiss(App.cur, F, lcFeatP(ch, F, st)).length) return true; if (ch.kind === 'sub') return !v; if (ch.kind === 'asi') return !v || (Object.values(v.pts).reduce((x, y) => x + y, 0) < 2 && !v.feat.trim()); if (ch.kind === 'note') return !(v || '').trim(); return (v || []).length < ch.n; }).length;
 
 /* ---------- применение выборов ---------- */
 function lcApply(c, k, chs, st, nl) {
@@ -154,11 +160,15 @@ function lcApply(c, k, chs, st, nl) {
       c.subclass = s.name;
       s.features.filter(f => f.lvl <= nl && !libIsMeta(f)).forEach(f => feat(f.name, `${f.lvl}-й уровень.\n\n${f.desc || ''}`, s.id + '|' + f.name, 'Подкласс', f.lvl));
     } else if (ch.kind === 'asi') {
-      if (v.feat.trim()) { const F24 = c.edition === '2024' && typeof edFeatByName === 'function' && edFeatByName(v.feat.trim()); feat(v.feat.trim(), `Черта, взятая на ${nl}-м уровне вместо увеличения характеристик.${F24 ? '\n\n' + F24.desc : ''}`, 'feat|' + v.feat.trim(), 'Черта'); }
+      if (v.feat.trim()) {
+        const F = lcFeat(ch, v, c), key = 'feat|' + v.feat.trim(), pre = `Черта, взятая на ${nl}-м уровне вместо увеличения характеристик.`;
+        if (!F) feat(v.feat.trim(), pre, key, 'Черта');
+        else { ftPut(c, F, lcFeatP(ch, F, st, c), { libId: c.features.some(f => f.libId === key) ? key + '|' + nl : key, lvl: nl, pre }); n++; }
+      }
       else for (const a in v.pts) c.ab[a] = Math.min(20, (num(c.ab[a]) || 10) + v.pts[a]);
     } else if (ch.id === 'wm') { c.mastery = [...new Set([...(c.mastery || []), ...v])]; n += v.length; }
     else if (ch.kind === 'opt') {
-      for (const name of v) { const o = ch.opts.find(x => x.name === name); if (o) feat(`${ch.title.replace(/:.*$/, '')}: ${o.name}`, o.desc, k.id + '|opt|' + o.name); }
+      for (const name of v) { const o = ch.opts.find(x => x.name === name), key = k.id + '|opt|' + name; if (o?.F && typeof ftPut === 'function') { if (!c.features.some(f => f.libId === key)) { ftPut(c, o.F, ch.n === 1 ? lcFeatP(ch, o.F, st, c) : null, { libId: key, name: `${ch.title.replace(/:.*$/, '')}: ${o.name}`, src: 'Класс', lvl: nl }); n++; } } else if (o) feat(`${ch.title.replace(/:.*$/, '')}: ${o.name}`, o.desc, k.id + '|opt|' + o.name); }
     } else if (ch.kind === 'exp') v.forEach(s => { c.skills[s] = 2; });
     else if (ch.kind === 'spell') v.forEach(id => { const L = LIB.spells.find(x => x.id === id); if (L) c.spells.push(libSpellToSheet(L)); });
     else if (ch.kind === 'note') { const f = c.features.find(x => x.name === ch.title && x.libId?.endsWith('|' + ch.title)); if (f) f.desc = `Ваш выбор: ${v.trim()}\n\n${f.desc || ''}`; }
